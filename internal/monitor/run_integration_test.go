@@ -177,7 +177,7 @@ func testHostNames(t *testing.T, mode hookMode) {
 		}`
 	rep, err := Run(context.Background(), Options{
 		Version: "test", Policy: policy.Default(), User: testUser(t), hooks: mode,
-		Command: []string{"/usr/bin/node", "-e", script}, resolvConf: conf,
+		Command: []string{"node", "-e", script}, resolvConf: conf,
 	})
 	if err != nil {
 		t.Fatal(err)
