@@ -1,0 +1,34 @@
+name: False alert
+description: A harmless package causes a finding
+title: "False alert: "
+labels: [bug]
+body:
+  - type: input
+    id: package
+    attributes:
+      label: Package and version
+      placeholder: some-package@1.2.3
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: The finding
+      description: Copy it from the report, including the Package and Process lines. This issue is public, so remove user names, private paths and host names first.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is this harmless?
+      description: For example, a link to the code in the package that does it.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: InstallWitness version
+      placeholder: 0.1.0
+    validations:
+      required: true

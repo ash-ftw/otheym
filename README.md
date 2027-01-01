@@ -19,7 +19,7 @@ out. The install itself runs as you, never as root.
 
 The package is a harmless one made for this demo. The report is real, shortened to
 fit. You can also [download the video in full size](https://github.com/ash-ftw/installwitness/raw/main/docs/demo.mp4)
-(MP4, 1.8 MB, no sound).
+(MP4, 1.8 MB, no sound) or [read the transcript](ACCESSIBILITY.md#video-transcript).
 
 ## Status
 
@@ -191,6 +191,7 @@ one is used.
 Bug reports, new rules and tests on other kernels are welcome. See
 [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
 Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+[ACCESSIBILITY.md](ACCESSIBILITY.md) says what to expect and how to report a barrier.
 The plan for later versions is in [PRD.md](PRD.md).
 
 ## Licence

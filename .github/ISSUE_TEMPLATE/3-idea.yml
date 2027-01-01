@@ -1,0 +1,22 @@
+name: Idea or new rule
+description: Suggest a rule, a feature or support for another system
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: For a rule, describe the behaviour it should catch. Link to a public write-up if there is one. Never attach real malware.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you suggest?
+    validations:
+      required: true
+  - type: textarea
+    id: harmless
+    attributes:
+      label: Could normal packages do the same?
+      description: For a rule, this shows how many false alerts to expect.
