@@ -1,4 +1,4 @@
-module sentinel
+module github.com/ash-ftw/Sentinel
 
 go 1.26.0
 

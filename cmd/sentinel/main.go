@@ -11,9 +11,9 @@ import (
 	"io"
 	"os"
 
-	"sentinel/internal/monitor"
-	"sentinel/internal/policy"
-	"sentinel/internal/report"
+	"github.com/ash-ftw/Sentinel/internal/monitor"
+	"github.com/ash-ftw/Sentinel/internal/policy"
+	"github.com/ash-ftw/Sentinel/internal/report"
 )
 
 var version = "dev"

@@ -15,8 +15,8 @@ import (
 	"github.com/cilium/ebpf"
 	"golang.org/x/net/dns/dnsmessage"
 
-	"sentinel/internal/policy"
-	"sentinel/internal/report"
+	"github.com/ash-ftw/Sentinel/internal/policy"
+	"github.com/ash-ftw/Sentinel/internal/report"
 )
 
 // testUser is any unprivileged account; the commands here change nothing.

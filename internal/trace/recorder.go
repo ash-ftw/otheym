@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"sentinel/internal/policy"
-	"sentinel/internal/report"
+	"github.com/ash-ftw/Sentinel/internal/policy"
+	"github.com/ash-ftw/Sentinel/internal/report"
 )
 
 // Limits on what is kept in memory, since untrusted code can produce events

@@ -26,7 +26,9 @@ Other systems are untested, including other kernels that `sentinel check` accept
 On Ubuntu 24.04, with Go 1.26 or later:
 
 ```
-sudo apt install clang libbpf-dev make
+sudo apt install git clang libbpf-dev make
+git clone https://github.com/ash-ftw/Sentinel.git
+cd Sentinel
 make build
 sudo ./sentinel check
 ```
@@ -162,6 +164,13 @@ events.
 Kernels older than 6.7, and kernels without `kprobe.multi` such as the one in WSL 2,
 use a slower way to attach that adds one to two seconds. `sentinel check` shows which
 one is used.
+
+## Contributing
+
+Bug reports, new rules and tests on other kernels are welcome. See
+[CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+Report security problems privately, as described in [SECURITY.md](SECURITY.md).
+The plan for later versions is in [PRD.md](PRD.md).
 
 ## Licence
 

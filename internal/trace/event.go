@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"sentinel/internal/policy"
+	"github.com/ash-ftw/Sentinel/internal/policy"
 )
 
 // Kind is the type of a kernel event. Keep in step with bpf/sentinel.bpf.c.

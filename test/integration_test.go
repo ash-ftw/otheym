@@ -30,7 +30,7 @@ import (
 
 	"github.com/cilium/ebpf"
 
-	"sentinel/internal/report"
+	"github.com/ash-ftw/Sentinel/internal/report"
 )
 
 const testUser = "sentinel-test"

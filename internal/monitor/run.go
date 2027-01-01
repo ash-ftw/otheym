@@ -18,9 +18,9 @@ import (
 
 	"github.com/cilium/ebpf/ringbuf"
 
-	"sentinel/internal/policy"
-	"sentinel/internal/report"
-	"sentinel/internal/trace"
+	"github.com/ash-ftw/Sentinel/internal/policy"
+	"github.com/ash-ftw/Sentinel/internal/report"
+	"github.com/ash-ftw/Sentinel/internal/trace"
 )
 
 const (
