@@ -23,7 +23,7 @@ fit. You can also [download the video in full size](https://github.com/ash-ftw/o
 
 ## Status
 
-Version 0.2.0 is an early release. It supports npm on Ubuntu 24.04, x86_64, and is
+Version 0.3.0 is an early release. It supports npm on Ubuntu 24.04, x86_64, and is
 tested there with kernels 6.8 and 7.0. It also passes its tests in WSL 2 with kernel
 6.18. Other systems are untested, including other kernels that `otheym check`
 accepts.
@@ -33,16 +33,16 @@ Version 0.1.0 was released under the name InstallWitness.
 ## Install
 
 ```
-curl -LO https://github.com/ash-ftw/otheym/releases/download/v0.2.0/otheym-0.2.0-linux-amd64.tar.gz
-curl -LO https://github.com/ash-ftw/otheym/releases/download/v0.2.0/SHA256SUMS
+curl -LO https://github.com/ash-ftw/otheym/releases/download/v0.3.0/otheym-0.3.0-linux-amd64.tar.gz
+curl -LO https://github.com/ash-ftw/otheym/releases/download/v0.3.0/SHA256SUMS
 sha256sum -c SHA256SUMS
-tar -xzf otheym-0.2.0-linux-amd64.tar.gz
-sudo install otheym-0.2.0-linux-amd64/otheym /usr/local/bin/
+tar -xzf otheym-0.3.0-linux-amd64.tar.gz
+sudo install otheym-0.3.0-linux-amd64/otheym /usr/local/bin/
 sudo otheym check
 ```
 
 To confirm that GitHub built the archive from this repository, run
-`gh attestation verify otheym-0.2.0-linux-amd64.tar.gz -R ash-ftw/otheym`.
+`gh attestation verify otheym-0.3.0-linux-amd64.tar.gz -R ash-ftw/otheym`.
 
 ## Build
 
@@ -124,7 +124,7 @@ so check a report before you share it.
 
 Attacks often arrive as a new version of a package that people already trust.
 `otheym diff` shows what the new version does during installation that the old one did
-not. It is new since version 0.2.0, so for now you need to build Otheym yourself.
+not. Record both reports with version 0.3.0 or later.
 
 ```
 mkdir old new

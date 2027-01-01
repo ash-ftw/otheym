@@ -38,6 +38,6 @@ body:
     attributes:
       label: Versions
       description: From otheym version, npm --version and your Linux distribution.
-      placeholder: otheym 0.2.0, npm 11.19.0, Ubuntu 24.04
+      placeholder: otheym 0.3.0, npm 11.19.0, Ubuntu 24.04
     validations:
       required: true
