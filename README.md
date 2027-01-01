@@ -79,6 +79,17 @@ then contact another site there. Names never decide whether a connection is allo
 No name is shown if the program used an address directly, an encrypted DNS service,
 DNS over TCP, or a DNS server that your system is not set up to use.
 
+Each finding names the package whose install script caused it, when that is known:
+
+- `Package: sqlite3@6.0.1` means npm started the script in that package's folder, and
+  the package's own name agrees.
+- `(probably)` means only part of that is known, or the package claims a different
+  name from the folder npm gave it. The folder name is shown.
+- No package is shown for what npm does itself.
+
+This helps you find the cause. It is not proof, because one package can change the
+files of another before that one's script runs.
+
 The JSON report lists everything recorded, not only findings. It never contains
 file contents. Tokens in command lines are redacted where they can be recognised,
 so check a report before you share it.
@@ -136,21 +147,21 @@ event was lost. Ubuntu 24.04 and WSL 2 gave the same results.
 - `sqlite3` gave two `unexpected-connection` findings. Its install script downloads
   a prebuilt binary from GitHub, which is not an allowed host.
 
-Expect the same finding from other packages that download binaries. Packages that
+Expect the same finding from other packages that download binaries. If the binary is
+already in your npm cache, nothing is downloaded and nothing is reported. Packages that
 compile code may also fetch Node's headers from nodejs.org. That did not happen
 here, because Ubuntu's Node package includes them.
 
 ## Overhead
 
-Sentinel adds a fixed one to two seconds to each run, mostly for removing its kernel
-programs, and little during the install itself. These are medians of six runs each
-for an offline install of 300 packages, with about 13,300 files recorded and none
-lost:
+On Ubuntu 24.04 with kernel 6.8, in a virtual machine, Sentinel adds about half a
+second to each run. An offline install of 300 packages took a median of 4.2 s with
+Sentinel and 3.7 s without, over six runs each. It recorded 13,311 files and lost no
+events.
 
-| System | Without | With |
-|---|---|---|
-| Ubuntu 24.04, kernel 6.8, in a virtual machine | 3.8 s | 5.5 s |
-| WSL 2, kernel 6.18 | 2.8 s | 3.8 s |
+Kernels older than 6.7, and kernels without `kprobe.multi` such as the one in WSL 2,
+use a slower way to attach that adds one to two seconds. `sentinel check` shows which
+one is used.
 
 ## Licence
 

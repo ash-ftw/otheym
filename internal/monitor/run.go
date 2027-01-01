@@ -43,6 +43,7 @@ type Options struct {
 	// For tests.
 	ringSize    uint32
 	resolvConf  string
+	hooks       hookMode
 	beforeDrain func()
 }
 
@@ -89,7 +90,7 @@ func Run(ctx context.Context, opt Options) (*report.Report, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := loadProbe(cg, opt.ringSize)
+	p, err := loadProbe(cg, opt.hooks, opt.ringSize)
 	if err != nil {
 		return nil, errors.Join(err, cg.remove())
 	}

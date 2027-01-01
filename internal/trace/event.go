@@ -25,6 +25,8 @@ const (
 	Connect
 	Escape
 	DNSReply
+	WorkDir
+	Package
 )
 
 const (
@@ -57,7 +59,9 @@ type Event struct {
 	Dest      netip.AddrPort // set for IP connections
 	DNS       []byte         // a DNS message, sent by Source
 	Source    netip.Addr
-	Socket    string // set for Unix socket connections
+	// The npm_package_* variables of a new program, which may be empty.
+	PackageName, PackageVersion string
+	Socket                      string // set for Unix socket connections
 }
 
 // Parse decodes an event. Paths and arguments come from untrusted code, so the
@@ -92,9 +96,9 @@ func Parse(b []byte) (Event, error) {
 	case Exec:
 		ev.Path = cString(path)
 		ev.Args = splitArgs(args)
-	case Open:
-		ev.Path = cString(path)
-	case PathChange:
+	case Package:
+		ev.PackageName, ev.PackageVersion = cString(path), cString(args)
+	case Open, PathChange, WorkDir:
 		ev.Path = joinReversed(path)
 	case DNSReply:
 		ev.DNS = bytes.Clone(path) // the caller reuses its buffer

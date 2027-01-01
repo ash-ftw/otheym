@@ -17,7 +17,8 @@ import (
 //go:embed sentinel.bpf.o
 var object []byte
 
-// hookedFunctions are the kernel functions the fentry programs attach to.
+// hookedFunctions are the kernel functions that reveal file and socket activity.
+// The cookie of each is its position counted from 1, as in bpf/sentinel.bpf.c.
 var hookedFunctions = []string{
 	"security_file_open",
 	"security_path_rename",
@@ -27,28 +28,62 @@ var hookedFunctions = []string{
 	"security_socket_sendmsg",
 }
 
+// hookMode is how programs attach to hookedFunctions.
+type hookMode string
+
+const (
+	// hookAuto uses the fast way if the kernel supports it.
+	hookAuto hookMode = ""
+	// hookMulti attaches one program to all functions at once.
+	hookMulti hookMode = "kprobe.multi"
+	// hookFentry attaches one program to each. It works on older kernels, but
+	// adds more than a second to every run.
+	hookFentry hookMode = "fentry"
+)
+
 // probe holds the loaded programs. Nothing is pinned, so the kernel removes
 // them if Sentinel is killed.
 type probe struct {
+	mode   hookMode
 	coll   *ebpf.Collection
 	links  []link.Link
 	events *ringbuf.Reader
 }
 
 // loadProbe attaches the programs. A ringSize of 0 keeps the normal buffer.
-func loadProbe(cg *cgroup, ringSize uint32) (_ *probe, err error) {
+func loadProbe(cg *cgroup, mode hookMode, ringSize uint32) (*probe, error) {
 	if err := rlimit.RemoveMemlock(); err != nil {
 		return nil, err
 	}
+	if mode != hookAuto {
+		return loadProbeMode(cg, mode, ringSize)
+	}
+	// Before 6.7 the kernel does not count kprobe.multi events that it skips,
+	// so a loss could go unnoticed.
+	if major, minor, err := kernelVersion(); err == nil && (major > 6 || major == 6 && minor >= 7) {
+		if p, err := loadProbeMode(cg, hookMulti, ringSize); err == nil {
+			return p, nil
+		}
+	}
+	return loadProbeMode(cg, hookFentry, ringSize)
+}
+
+func loadProbeMode(cg *cgroup, mode hookMode, ringSize uint32) (_ *probe, err error) {
 	spec, err := ebpf.LoadCollectionSpecFromReader(bytes.NewReader(object))
 	if err != nil {
 		return nil, err
+	}
+	for name, prog := range spec.Programs {
+		if prog.AttachType == ebpf.AttachTraceKprobeMulti && mode != hookMulti ||
+			prog.AttachType == ebpf.AttachTraceFEntry && mode != hookFentry {
+			delete(spec.Programs, name)
+		}
 	}
 	if ringSize != 0 {
 		spec.Maps["events"].MaxEntries = ringSize
 	}
 
-	p := &probe{}
+	p := &probe{mode: mode}
 	defer func() {
 		if err != nil {
 			p.close()
@@ -64,12 +99,7 @@ func loadProbe(cg *cgroup, ringSize uint32) (_ *probe, err error) {
 		return nil, err
 	}
 	for name, prog := range p.coll.Programs {
-		var l link.Link
-		if prog.Type() == ebpf.CGroupSKB {
-			l, err = link.AttachCgroup(link.CgroupOptions{Path: cg.dir, Attach: ebpf.AttachCGroupInetIngress, Program: prog})
-		} else {
-			l, err = link.AttachTracing(link.TracingOptions{Program: prog})
-		}
+		l, err := attach(cg, spec.Programs[name].AttachType, prog)
 		if err != nil {
 			return nil, fmt.Errorf("cannot attach %s: %w", name, err)
 		}
@@ -78,7 +108,23 @@ func loadProbe(cg *cgroup, ringSize uint32) (_ *probe, err error) {
 	return p, nil
 }
 
-// detach removes the programs. The kernel takes about 0.1s for each function.
+func attach(cg *cgroup, kind ebpf.AttachType, prog *ebpf.Program) (link.Link, error) {
+	switch kind {
+	case ebpf.AttachCGroupInetIngress:
+		return link.AttachCgroup(link.CgroupOptions{Path: cg.dir, Attach: kind, Program: prog})
+	case ebpf.AttachTraceKprobeMulti:
+		cookies := make([]uint64, len(hookedFunctions))
+		for i := range cookies {
+			cookies[i] = uint64(i + 1)
+		}
+		return link.KprobeMulti(prog, link.KprobeMultiOptions{Symbols: hookedFunctions, Cookies: cookies})
+	default:
+		return link.AttachTracing(link.TracingOptions{Program: prog})
+	}
+}
+
+// detach removes the programs, which takes the kernel about 0.1s for each fentry
+// program.
 func (p *probe) detach() error {
 	var errs []error
 	for _, l := range p.links {

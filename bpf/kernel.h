@@ -54,6 +54,12 @@ struct file {
 struct mm_struct {
 	unsigned long arg_start;
 	unsigned long arg_end;
+	unsigned long env_start;
+	unsigned long env_end;
+};
+
+struct fs_struct {
+	struct path pwd;
 };
 
 struct signal_struct {
@@ -65,6 +71,7 @@ struct task_struct {
 	int pid;
 	struct task_struct *real_parent;
 	struct mm_struct *mm;
+	struct fs_struct *fs;
 	struct signal_struct *signal;
 };
 

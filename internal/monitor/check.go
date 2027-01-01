@@ -48,9 +48,11 @@ func Requirements() []CheckResult {
 func Check() []CheckResult {
 	out := Requirements()
 	if os.Geteuid() == 0 {
-		load := CheckResult{Name: "Monitoring programs load", Detail: "loaded, attached and removed", OK: true}
-		if err := tryLoad(); err != nil {
+		load := CheckResult{Name: "Monitoring programs load", OK: true}
+		if mode, err := tryLoad(); err != nil {
 			load.Detail, load.OK = err.Error(), false
+		} else {
+			load.Detail = "loaded, attached with " + string(mode) + " and removed"
 		}
 		out = append(out, load)
 	} else {
@@ -75,20 +77,35 @@ func ifErr(bad bool, msg string) error {
 	return nil
 }
 
-func checkKernel() (string, error) {
+func kernelRelease() (string, error) {
 	var u unix.Utsname
 	if err := unix.Uname(&u); err != nil {
 		return "", err
 	}
-	release := unix.ByteSliceToString(u.Release[:])
-	var major, minor int
+	return unix.ByteSliceToString(u.Release[:]), nil
+}
+
+func kernelVersion() (major, minor int, err error) {
+	release, err := kernelRelease()
+	if err != nil {
+		return 0, 0, err
+	}
 	if _, err := fmt.Sscanf(release, "%d.%d", &major, &minor); err != nil {
-		return "", fmt.Errorf("cannot read kernel version %q", release)
+		return 0, 0, fmt.Errorf("cannot read kernel version %q", release)
 	}
-	if major < 5 || major == 5 && minor < 15 {
-		return "", fmt.Errorf("kernel %s is too old", release)
+	return major, minor, nil
+}
+
+func checkKernel() (string, error) {
+	major, minor, err := kernelVersion()
+	if err != nil {
+		return "", err
 	}
-	return release, nil
+	release, err := kernelRelease()
+	if err == nil && (major < 5 || major == 5 && minor < 15) {
+		err = fmt.Errorf("kernel %s is too old", release)
+	}
+	return release, err
 }
 
 func checkCgroup() error {
@@ -113,19 +130,19 @@ func checkBTF() error {
 	return nil
 }
 
-func tryLoad() error {
+func tryLoad() (hookMode, error) {
 	if err := checkCgroup(); err != nil {
-		return err
+		return "", err
 	}
 	cg, err := newCgroup()
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer cg.remove()
-	p, err := loadProbe(cg, 0)
+	p, err := loadProbe(cg, hookAuto, 0)
 	if err != nil {
-		return err
+		return "", err
 	}
 	p.close()
-	return nil
+	return p.mode, nil
 }

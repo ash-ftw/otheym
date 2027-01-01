@@ -3,11 +3,16 @@
  * Observes processes inside one cgroup. Nothing here blocks or changes
  * behaviour: every program only records.
  *
- * File and socket activity is observed with fentry on the security_* functions
- * instead of BPF LSM programs. They see the same calls, but also work when
+ * File and socket activity is observed on entry to the security_* functions
+ * instead of with BPF LSM programs. They see the same calls, but also work when
  * "bpf" is not in the active LSM list, which is the default on Ubuntu 24.04.
+ *
+ * There are two ways to attach there, and user space loads only one: a single
+ * kprobe.multi program, or one fentry program per function. The kernel needs
+ * about 0.1s to attach, and again to detach, every fentry program.
  */
 #include <linux/bpf.h>
+#include <linux/ptrace.h>
 #include <linux/types.h>
 #include <stdbool.h>
 #include <bpf/bpf_helpers.h>
@@ -20,7 +25,10 @@ char LICENSE[] SEC("license") = "Dual BSD/GPL";
 
 #define PATH_LEN 4096
 #define NAME_LEN 256
-#define MAX_DEPTH 64
+#define MAX_DEPTH 100
+#define MAX_ENV 512
+#define PKG_NAME_LEN 256
+#define PKG_VERSION_LEN 64
 #define SLOTS 4
 
 #define AF_UNIX 1
@@ -37,6 +45,8 @@ enum event_type {
 	EV_CONNECT = 6,
 	EV_ESCAPE = 7,
 	EV_DNS = 8,
+	EV_CWD = 9,
+	EV_PACKAGE = 10,
 };
 
 enum event_flags {
@@ -180,6 +190,99 @@ static __always_inline void submit(struct scratch *s, __u32 data_len)
 	release(s);
 }
 
+/*
+ * Sends a path as NUL-terminated names, last component first. bpf_d_path would
+ * be simpler, but is not allowed in most of the places that need it.
+ */
+static __always_inline int record_path(__u32 type, __u32 flags, struct vfsmount *vfsmnt,
+				       struct dentry *leaf, struct inode *inode)
+{
+	struct dentry *d = leaf;
+	struct scratch *s;
+	struct mount *mnt;
+	bool done = false;
+
+	s = claim(type, current_tgid());
+	if (!s)
+		return 0;
+	s->e.flags = flags;
+	if (inode) {
+		s->e.ino = BPF_CORE_READ(inode, i_ino);
+		s->e.dev = BPF_CORE_READ(inode, i_sb, s_dev);
+	}
+	mnt = (void *)vfsmnt - bpf_core_field_offset(struct mount, mnt);
+
+	/* The offset lives in the map, not in a register, so that the verifier
+	 * does not follow every combination of offsets separately. */
+	for (int i = 0; i < MAX_DEPTH; i++) {
+		struct dentry *parent = BPF_CORE_READ(d, d_parent);
+		const unsigned char *name;
+		__u32 off;
+		long n;
+
+		if (d == BPF_CORE_READ(mnt, mnt.mnt_root) || d == parent) {
+			struct mount *up = BPF_CORE_READ(mnt, mnt_parent);
+
+			if (up == mnt) {
+				done = true;
+				break;
+			}
+			d = BPF_CORE_READ(mnt, mnt_mountpoint);
+			mnt = up;
+			continue;
+		}
+		off = *(volatile __u32 *)&s->e.path_len;
+		if (off > PATH_LEN - NAME_LEN)
+			break;
+		name = BPF_CORE_READ(d, d_name.name);
+		n = bpf_probe_read_kernel_str(&s->e.data[off & (PATH_LEN - 1)], NAME_LEN, name);
+		if (n <= 0 || n > NAME_LEN)
+			break;
+		*(volatile __u32 *)&s->e.path_len = off + n;
+		d = parent;
+	}
+	if (!done) {
+		count_lost();
+		s->e.flags |= FL_TRUNCATED;
+	}
+	submit(s, s->e.path_len);
+	return 0;
+}
+
+/*
+ * Sends npm_package_name and npm_package_version from the environment of a new
+ * program, or empty strings. No other variable leaves the kernel.
+ */
+static __always_inline void record_package(struct task_struct *task)
+{
+	unsigned long p = BPF_CORE_READ(task, mm, env_start);
+	unsigned long end = BPF_CORE_READ(task, mm, env_end);
+	struct scratch *s = claim(EV_PACKAGE, current_tgid());
+	char *var;
+
+	if (!s)
+		return;
+	__builtin_memset(s->e.data, 0, PKG_NAME_LEN + PKG_VERSION_LEN);
+	var = &s->e.data[PATH_LEN];
+
+	for (int i = 0; i < MAX_ENV && p < end; i++) {
+		long n = bpf_probe_read_user_str(var, PATH_LEN, (void *)p);
+
+		if (n <= 0)
+			break;
+		p += n;
+		if (__builtin_memcmp(var, "npm_package_", 12))
+			continue;
+		if (!__builtin_memcmp(var + 12, "name=", 5))
+			bpf_probe_read_kernel_str(s->e.data, PKG_NAME_LEN, var + 17);
+		else if (!__builtin_memcmp(var + 12, "version=", 8))
+			bpf_probe_read_kernel_str(&s->e.data[PKG_NAME_LEN], PKG_VERSION_LEN, var + 20);
+	}
+	s->e.path_len = PKG_NAME_LEN;
+	s->e.args_len = PKG_VERSION_LEN;
+	submit(s, PKG_NAME_LEN + PKG_VERSION_LEN);
+}
+
 SEC("tp_btf/sched_process_fork")
 int BPF_PROG(on_fork, struct task_struct *parent, struct task_struct *child)
 {
@@ -240,6 +343,10 @@ int BPF_PROG(on_exec, struct task_struct *task, int old_pid, struct linux_binprm
 	}
 	s->e.args_len = args_len;
 	submit(s, path_len + args_len);
+
+	/* Who this program works for. The order matters to user space. */
+	record_path(EV_CWD, 0, BPF_CORE_READ(task, fs, pwd.mnt), BPF_CORE_READ(task, fs, pwd.dentry), NULL);
+	record_package(task);
 	return 0;
 }
 
@@ -274,122 +381,6 @@ int BPF_PROG(on_cgroup_move, void *dst, const char *path, struct task_struct *ta
 		return 0;
 	submit(s, 0);
 	return 0;
-}
-
-SEC("fentry/security_file_open")
-int BPF_PROG(on_open, struct file *file)
-{
-	struct scratch *s;
-	long n;
-
-	if (!monitored())
-		return 0;
-	s = claim(EV_OPEN, current_tgid());
-	if (!s)
-		return 0;
-	if (file->f_mode & 1)
-		s->e.flags |= FL_READ;
-	if (file->f_mode & 2)
-		s->e.flags |= FL_WRITE;
-	s->e.ino = BPF_CORE_READ(file, f_inode, i_ino);
-	s->e.dev = BPF_CORE_READ(file, f_inode, i_sb, s_dev);
-
-	n = bpf_d_path(&file->f_path, s->e.data, PATH_LEN);
-	if (n <= 0 || n > PATH_LEN) {
-		/* Still sent: the inode may identify the file. */
-		count_lost();
-		s->e.flags |= FL_TRUNCATED;
-		n = 0;
-	}
-	s->e.path_len = n;
-	submit(s, n);
-	return 0;
-}
-
-/*
- * Records a directory entry that is about to be created or replaced. Without
- * this, writing a file elsewhere and renaming it over ~/.bashrc would go
- * unseen. bpf_d_path is not allowed in these hooks, so the path is sent as
- * NUL-terminated names, last component first.
- */
-static __always_inline int record_entry(const struct path *dir, struct dentry *leaf,
-					struct dentry *source)
-{
-	struct vfsmount *vfsmnt;
-	struct dentry *d = leaf;
-	struct scratch *s;
-	struct mount *mnt;
-	bool done = false;
-
-	if (!monitored())
-		return 0;
-	s = claim(EV_PATH, current_tgid());
-	if (!s)
-		return 0;
-	s->e.flags = FL_WRITE;
-	if (source) {
-		s->e.ino = BPF_CORE_READ(source, d_inode, i_ino);
-		s->e.dev = BPF_CORE_READ(source, d_inode, i_sb, s_dev);
-	}
-
-	vfsmnt = BPF_CORE_READ(dir, mnt);
-	mnt = (void *)vfsmnt - bpf_core_field_offset(struct mount, mnt);
-
-	/* The offset lives in the map, not in a register, so that the verifier
-	 * does not follow every combination of offsets separately. */
-	for (int i = 0; i < MAX_DEPTH; i++) {
-		struct dentry *parent = BPF_CORE_READ(d, d_parent);
-		const unsigned char *name;
-		__u32 off;
-		long n;
-
-		if (d == BPF_CORE_READ(mnt, mnt.mnt_root) || d == parent) {
-			struct mount *up = BPF_CORE_READ(mnt, mnt_parent);
-
-			if (up == mnt) {
-				done = true;
-				break;
-			}
-			d = BPF_CORE_READ(mnt, mnt_mountpoint);
-			mnt = up;
-			continue;
-		}
-		off = *(volatile __u32 *)&s->e.path_len;
-		if (off > PATH_LEN - NAME_LEN)
-			break;
-		name = BPF_CORE_READ(d, d_name.name);
-		n = bpf_probe_read_kernel_str(&s->e.data[off & (PATH_LEN - 1)], NAME_LEN, name);
-		if (n <= 0 || n > NAME_LEN)
-			break;
-		*(volatile __u32 *)&s->e.path_len = off + n;
-		d = parent;
-	}
-	if (!done) {
-		count_lost();
-		s->e.flags |= FL_TRUNCATED;
-	}
-	submit(s, s->e.path_len);
-	return 0;
-}
-
-SEC("fentry/security_path_rename")
-int BPF_PROG(on_rename, const struct path *old_dir, struct dentry *old_dentry,
-	     const struct path *new_dir, struct dentry *new_dentry)
-{
-	return record_entry(new_dir, new_dentry, old_dentry);
-}
-
-SEC("fentry/security_path_link")
-int BPF_PROG(on_link, struct dentry *old_dentry, const struct path *new_dir,
-	     struct dentry *new_dentry)
-{
-	return record_entry(new_dir, new_dentry, old_dentry);
-}
-
-SEC("fentry/security_path_symlink")
-int BPF_PROG(on_symlink, const struct path *dir, struct dentry *dentry)
-{
-	return record_entry(dir, dentry, NULL);
 }
 
 static __always_inline int record_address(struct socket *sock, void *addr, int len)
@@ -436,22 +427,120 @@ static __always_inline int record_address(struct socket *sock, void *addr, int l
 	return 0;
 }
 
+/* A file is being opened. */
+static __always_inline int handle_open(struct file *file)
+{
+	__u32 mode, flags = 0;
+
+	if (!monitored())
+		return 0;
+	mode = BPF_CORE_READ(file, f_mode);
+	if (mode & 1)
+		flags |= FL_READ;
+	if (mode & 2)
+		flags |= FL_WRITE;
+	return record_path(EV_OPEN, flags, BPF_CORE_READ(file, f_path.mnt),
+			   BPF_CORE_READ(file, f_path.dentry), BPF_CORE_READ(file, f_inode));
+}
+
+/*
+ * A directory entry is about to be created or replaced. Without this, writing a
+ * file elsewhere and renaming it over ~/.bashrc would go unseen.
+ */
+static __always_inline int handle_entry(const struct path *dir, struct dentry *leaf,
+					struct dentry *source)
+{
+	struct inode *inode = NULL;
+
+	if (!monitored())
+		return 0;
+	if (source)
+		inode = BPF_CORE_READ(source, d_inode);
+	return record_path(EV_PATH, FL_WRITE, BPF_CORE_READ(dir, mnt), leaf, inode);
+}
+
+/* Covers sendto() and sendmsg() with an explicit destination: unconnected UDP
+ * and TCP Fast Open. */
+static __always_inline int handle_sendmsg(struct socket *sock, struct msghdr *msg)
+{
+	void *name = BPF_CORE_READ(msg, msg_name);
+
+	if (!name)
+		return 0;
+	return record_address(sock, name, BPF_CORE_READ(msg, msg_namelen));
+}
+
+/* Keep in step with internal/monitor/probe.go, which sets the cookies. */
+enum hook {
+	HOOK_OPEN = 1,
+	HOOK_RENAME = 2,
+	HOOK_LINK = 3,
+	HOOK_SYMLINK = 4,
+	HOOK_CONNECT = 5,
+	HOOK_SENDMSG = 6,
+};
+
+SEC("kprobe.multi")
+int on_hook(struct pt_regs *ctx)
+{
+	void *a = (void *)PT_REGS_PARM1(ctx);
+	void *b = (void *)PT_REGS_PARM2(ctx);
+	void *c = (void *)PT_REGS_PARM3(ctx);
+	void *d = (void *)PT_REGS_PARM4(ctx);
+
+	switch (bpf_get_attach_cookie(ctx)) {
+	case HOOK_OPEN:
+		return handle_open(a);
+	case HOOK_RENAME:
+		return handle_entry(c, d, b);
+	case HOOK_LINK:
+		return handle_entry(b, c, a);
+	case HOOK_SYMLINK:
+		return handle_entry(a, b, NULL);
+	case HOOK_CONNECT:
+		return record_address(a, b, (int)(long)c);
+	case HOOK_SENDMSG:
+		return handle_sendmsg(a, b);
+	}
+	return 0;
+}
+
+SEC("fentry/security_file_open")
+int BPF_PROG(on_open, struct file *file)
+{
+	return handle_open(file);
+}
+
+SEC("fentry/security_path_rename")
+int BPF_PROG(on_rename, const struct path *old_dir, struct dentry *old_dentry,
+	     const struct path *new_dir, struct dentry *new_dentry)
+{
+	return handle_entry(new_dir, new_dentry, old_dentry);
+}
+
+SEC("fentry/security_path_link")
+int BPF_PROG(on_link, struct dentry *old_dentry, const struct path *new_dir,
+	     struct dentry *new_dentry)
+{
+	return handle_entry(new_dir, new_dentry, old_dentry);
+}
+
+SEC("fentry/security_path_symlink")
+int BPF_PROG(on_symlink, const struct path *dir, struct dentry *dentry)
+{
+	return handle_entry(dir, dentry, NULL);
+}
+
 SEC("fentry/security_socket_connect")
 int BPF_PROG(on_connect, struct socket *sock, struct sockaddr *address, int addrlen)
 {
 	return record_address(sock, address, addrlen);
 }
 
-/* Covers sendto() and sendmsg() with an explicit destination: unconnected UDP
- * and TCP Fast Open. */
 SEC("fentry/security_socket_sendmsg")
 int BPF_PROG(on_sendmsg, struct socket *sock, struct msghdr *msg)
 {
-	void *name = msg->msg_name;
-
-	if (!name)
-		return 0;
-	return record_address(sock, name, msg->msg_namelen);
+	return handle_sendmsg(sock, msg);
 }
 
 /*

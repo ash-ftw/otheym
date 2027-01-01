@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/cilium/ebpf"
 	"golang.org/x/net/dns/dnsmessage"
 
 	"sentinel/internal/policy"
@@ -32,11 +33,35 @@ func testUser(t *testing.T) *User {
 	return u
 }
 
+// eachMode runs a test with both ways of attaching, as far as the kernel has them.
+func eachMode(t *testing.T, test func(*testing.T, hookMode)) {
+	for _, mode := range []hookMode{hookMulti, hookFentry} {
+		t.Run(string(mode), func(t *testing.T) {
+			cg, err := newCgroup()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer cg.remove()
+			p, err := loadProbe(cg, mode, 0)
+			if errors.Is(err, ebpf.ErrNotSupported) {
+				t.Skip(err)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			p.close()
+			test(t, mode)
+		})
+	}
+}
+
 // A tiny buffer that nobody reads must produce an incomplete run, never a clean
 // report.
-func TestIntegrationLostEvents(t *testing.T) {
+func TestIntegrationLostEvents(t *testing.T) { eachMode(t, testLostEvents) }
+
+func testLostEvents(t *testing.T, mode hookMode) {
 	rep, err := Run(context.Background(), Options{
-		Version: "test", Policy: policy.Default(), User: testUser(t),
+		Version: "test", Policy: policy.Default(), User: testUser(t), hooks: mode,
 		Command:     []string{"sh", "-c", "for i in $(seq 200); do cat /etc/hostname >/dev/null; done"},
 		ringSize:    uint32(os.Getpagesize()),
 		beforeDrain: func() { time.Sleep(2 * time.Second) },
@@ -50,7 +75,9 @@ func TestIntegrationLostEvents(t *testing.T) {
 }
 
 // A process that root moves to another cgroup is still followed and reported.
-func TestIntegrationEscape(t *testing.T) {
+func TestIntegrationEscape(t *testing.T) { eachMode(t, testEscape) }
+
+func testEscape(t *testing.T, mode hookMode) {
 	f, err := os.CreateTemp("", "sentinel-pid-")
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +105,7 @@ func TestIntegrationEscape(t *testing.T) {
 		moved <- errors.New("the process did not start")
 	}()
 	rep, err := Run(context.Background(), Options{
-		Version: "test", Policy: policy.Default(), User: testUser(t),
+		Version: "test", Policy: policy.Default(), User: testUser(t), hooks: mode,
 		Command: []string{"sh", "-c", "sh -c 'echo $$ > " + pidFile + "; sleep 1; cat /etc/hostname' & wait"},
 	})
 	if err != nil {
@@ -133,7 +160,9 @@ func serveDNS(t *testing.T, listen string, answer [4]byte) {
 
 // Names come from the configured resolver only. The second server plays one
 // that a malicious script runs to disguise its address.
-func TestIntegrationHostNames(t *testing.T) {
+func TestIntegrationHostNames(t *testing.T) { eachMode(t, testHostNames) }
+
+func testHostNames(t *testing.T, mode hookMode) {
 	serveDNS(t, "127.0.0.77:53", [4]byte{127, 0, 0, 101})
 	serveDNS(t, "127.0.0.78:53", [4]byte{127, 0, 0, 102})
 	conf := t.TempDir() + "/resolv.conf"
@@ -147,7 +176,7 @@ func TestIntegrationHostNames(t *testing.T) {
 			r.resolve4(name, (err, a) => { if (err) throw err; net.connect(9, a[0]).on("error", () => {}); });
 		}`
 	rep, err := Run(context.Background(), Options{
-		Version: "test", Policy: policy.Default(), User: testUser(t),
+		Version: "test", Policy: policy.Default(), User: testUser(t), hooks: mode,
 		Command: []string{"/usr/bin/node", "-e", script}, resolvConf: conf,
 	})
 	if err != nil {

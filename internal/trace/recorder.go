@@ -38,6 +38,8 @@ type process struct {
 	// forked means the process still runs its parent's program.
 	forked  bool
 	escaped bool
+	dir     string // working directory when the program started
+	owner   owner
 }
 
 type fileKey struct {
@@ -56,10 +58,14 @@ type connKey struct {
 type conn struct {
 	connKey
 	chain []string
+	owner owner
 	count int
 }
 
-type findingKey struct{ rule, target, chain string }
+type findingKey struct {
+	rule, target, chain string
+	owner               owner
+}
 
 // Recorder builds the report. It is safe for concurrent use.
 type Recorder struct {
@@ -103,7 +109,7 @@ func (r *Recorder) Handle(ev Event) {
 
 	if ev.Kind == Fork {
 		parent := r.process(ev.PPID)
-		r.live[ev.PID] = &process{parent: parent, pid: ev.PID, id: parent.id, name: parent.name, forked: true}
+		r.live[ev.PID] = &process{parent: parent, pid: ev.PID, id: parent.id, name: parent.name, forked: true, dir: parent.dir, owner: parent.owner}
 		return
 	}
 	if ev.Kind == DNSReply {
@@ -116,6 +122,12 @@ func (r *Recorder) Handle(ev Event) {
 	switch ev.Kind {
 	case Exec:
 		r.exec(p, ev)
+	case WorkDir:
+		p.dir = ev.Path
+	case Package:
+		if p != r.root && p.owner.name == "" {
+			p.owner = r.findOwner(p, ev.PackageName, ev.PackageVersion)
+		}
 	case Exit:
 		delete(r.live, ev.PID)
 	case Open:
@@ -283,7 +295,7 @@ func (r *Recorder) connect(p *process, ev Event) {
 	if c := r.conns[k]; c != nil {
 		c.count++
 	} else if len(r.conns) < maxRecords {
-		c = &conn{connKey: k, chain: chain(p), count: 1}
+		c = &conn{connKey: k, chain: chain(p), owner: p.owner, count: 1}
 		r.conns[k] = c
 		r.connOrder = append(r.connOrder, c)
 	} else {
@@ -313,11 +325,11 @@ func (r *Recorder) addFile(p *process, name, access string) {
 
 func (r *Recorder) add(p *process, f report.Finding) {
 	f.Process = chain(p)
-	r.addFinding(f)
+	r.addFinding(f, p.owner)
 }
 
-func (r *Recorder) addFinding(f report.Finding) {
-	k := findingKey{f.Rule, f.Target, strings.Join(f.Process, "\x00")}
+func (r *Recorder) addFinding(f report.Finding, o owner) {
+	k := findingKey{f.Rule, f.Target, strings.Join(f.Process, "\x00"), o}
 	if old := r.findings[k]; old != nil {
 		old.Count++
 		return
@@ -326,6 +338,7 @@ func (r *Recorder) addFinding(f report.Finding) {
 		r.overflow = true
 		return
 	}
+	f.Package, f.PackageVersion, f.PackageConfidence = o.name, o.version, o.confidence
 	f.Action = "warned"
 	f.Count = 1
 	r.findings[k] = &f
@@ -384,7 +397,7 @@ func (r *Recorder) Finish(allow *policy.Allowlist, rep *report.Report) {
 					Rule: "unexpected-connection", Severity: report.Medium, Process: c.chain,
 					Target:      target,
 					Explanation: "The install contacted an address that is not on the list of allowed hosts.",
-				})
+				}, c.owner)
 			}
 		}
 		rep.Connections = append(rep.Connections, out)

@@ -67,6 +67,8 @@ func FuzzParse(f *testing.F) {
 	f.Add(raw(Exec, 0, "/bin/sh\x00", "sh\x00"))
 	f.Add(raw(PathChange, flagWrite, "a\x00b\x00", ""))
 	f.Add(raw(Connect, 0, "\x00x", ""))
+	f.Add(raw(Package, 0, "a\x00", "1.0.0\x00"))
+	f.Add(raw(WorkDir, 0, "a\x00node_modules\x00", ""))
 	f.Add(raw(DNSReply, 0, string(reply(f, "a.example.", "192.0.2.1")), ""))
 	rules := testRules()
 	rules.Resolver = func(netip.Addr) bool { return true }
@@ -250,5 +252,44 @@ func TestHostNames(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("targets:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestPackage(t *testing.T) {
+	const project = "/srv/app"
+	type start struct{ dir, name, version string }
+	for _, tc := range []struct {
+		name  string
+		first start // started by npm
+		then  start // started by the first one
+		want  owner
+	}{
+		{"install script", start{project + "/node_modules/a", "a", "1.0.0"}, start{}, owner{"a", "1.0.0", report.High}},
+		{"scoped", start{project + "/node_modules/@s/a", "@s/a", "2.0.0"}, start{}, owner{"@s/a", "2.0.0", report.High}},
+		{"nested", start{project + "/node_modules/b/node_modules/a", "a", "1.0.0"}, start{}, owner{"a", "1.0.0", report.High}},
+		{"claims another name", start{project + "/node_modules/evil", "react", "19.0.0"}, start{}, owner{"evil", "", report.Medium}},
+		{"own project", start{project, "app", "0.1.0"}, start{}, owner{"app", "0.1.0", report.High}},
+		{"other directory", start{"/tmp/x", "a", "1.0.0"}, start{}, owner{"a", "1.0.0", report.Medium}},
+		{"no name", start{project + "/node_modules/a/build", "", ""}, start{}, owner{"a", "", report.Medium}},
+		{"not a script", start{project, "", ""}, start{}, owner{}},
+		{"child changes identity", start{project + "/node_modules/evil", "evil", "1.0.0"},
+			start{project + "/node_modules/react", "react", "19.0.0"}, owner{"evil", "1.0.0", report.High}},
+	} {
+		r := NewRecorder(testRules())
+		exec := func(pid, ppid uint32, path string, args []string, s start) {
+			r.Handle(Event{Kind: Exec, PID: pid, PPID: ppid, Path: path, Args: args})
+			r.Handle(Event{Kind: WorkDir, PID: pid, Path: s.dir})
+			r.Handle(Event{Kind: Package, PID: pid, PackageName: s.name, PackageVersion: s.version})
+		}
+		exec(1, 9, "/usr/bin/node", []string{"node", "/usr/bin/npm"}, start{dir: project, name: "outer"})
+		r.Handle(Event{Kind: Fork, PID: 2, PPID: 1})
+		exec(2, 1, "/bin/sh", nil, tc.first)
+		r.Handle(Event{Kind: Fork, PID: 3, PPID: 2})
+		exec(3, 2, "/usr/bin/node", nil, tc.then)
+		r.Handle(Event{Kind: Open, PID: 3, Path: "/home/dev/.netrc", Read: true})
+		f := finish(t, r).Findings[0]
+		if got := (owner{f.Package, f.PackageVersion, f.PackageConfidence}); got != tc.want {
+			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
+		}
 	}
 }

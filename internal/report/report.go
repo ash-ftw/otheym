@@ -59,6 +59,12 @@ type Finding struct {
 	Action      string   `json:"action"`
 	Count       int      `json:"count"`
 	Explanation string   `json:"explanation"`
+
+	// The package whose script did this, if known. Confidence is high or
+	// medium. This helps with debugging and proves nothing.
+	Package           string `json:"package,omitempty"`
+	PackageVersion    string `json:"package_version,omitempty"`
+	PackageConfidence string `json:"package_confidence,omitempty"`
 }
 
 // Process is one program start. Parent refers to another ID, or is 0.
@@ -137,6 +143,8 @@ func (r *Report) Redact(command []string) {
 	for i := range r.Findings {
 		f := &r.Findings[i]
 		f.Target = redactTokens(f.Target)
+		f.Package = redactTokens(f.Package)
+		f.PackageVersion = redactTokens(f.PackageVersion)
 		for j := range f.Process {
 			f.Process[j] = redactTokens(f.Process[j])
 		}
@@ -228,6 +236,16 @@ func printFinding(p func(string, ...any), f Finding) {
 	p("")
 	p("  [%s] %s: %s%s", clean(f.Severity), clean(f.Rule), clean(f.Target), times)
 	p("    %s", clean(f.Explanation))
+	if f.Package != "" {
+		name, unsure := f.Package, ""
+		if f.PackageVersion != "" {
+			name += "@" + f.PackageVersion
+		}
+		if f.PackageConfidence != High {
+			unsure = " (probably)"
+		}
+		p("    Package: %s%s", clean(name), unsure)
+	}
 	p("    Process: %s", strings.Join(names, " > "))
 }
 

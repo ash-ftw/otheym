@@ -217,14 +217,17 @@ func install(t *testing.T, pkg string, wantCode int) (*report.Report, string, st
 }
 
 // expect checks that the findings are exactly the given "rule target" pairs,
-// where the target is a substring, and that each came from an install script.
-func expect(t *testing.T, rep *report.Report, want ...string) {
+// where the target is a substring, and that each came from the package's script.
+func expect(t *testing.T, rep *report.Report, pkg string, want ...string) {
 	t.Helper()
 	left := append([]string(nil), want...)
 next:
 	for _, f := range rep.Findings {
 		if len(f.Process) < 2 || f.Process[0] != "npm" {
 			t.Errorf("%s %s has process %v", f.Rule, f.Target, f.Process)
+		}
+		if f.Package != pkg || f.PackageVersion != "1.0.0" || f.PackageConfidence != report.High {
+			t.Errorf("%s is attributed to %q %q (%s), want %s", f.Rule, f.Package, f.PackageVersion, f.PackageConfidence, pkg)
 		}
 		for i, w := range left {
 			rule, target, _ := strings.Cut(w, " ")
@@ -260,7 +263,7 @@ func TestPackages(t *testing.T) {
 		t.Run(tc.pkg, func(t *testing.T) {
 			t.Parallel()
 			rep, _, _ := install(t, tc.pkg, tc.code)
-			expect(t, rep, tc.want...)
+			expect(t, rep, tc.pkg, tc.want...)
 			tree := false
 			for _, p := range rep.Processes {
 				tree = tree || strings.Join(p.Args, " ") == "node install.js" && p.Parent != 0
@@ -310,6 +313,21 @@ func TestPackages(t *testing.T) {
 			t.Error("the dummy token was not redacted")
 		}
 	})
+}
+
+// Two packages that do the same thing in one install are told apart.
+func TestPackagesAreToldApart(t *testing.T) {
+	cmd, project := command(t, "npm", "install", "st-reads-secret", "st-detached")
+	_ = cmd.Run()
+	got := map[string]bool{}
+	for _, f := range load(t, project).Findings {
+		if f.Rule == "sensitive-read" && strings.HasSuffix(f.Target, "/.ssh/id_rsa") {
+			got[f.Package] = true
+		}
+	}
+	if len(got) != 2 || !got["st-reads-secret"] || !got["st-detached"] {
+		t.Errorf("packages = %v", got)
+	}
 }
 
 func TestReportIsNotWrittenThroughLink(t *testing.T) {
@@ -392,15 +410,7 @@ func TestKilledSentinelLeavesNoPrograms(t *testing.T) {
 	}
 	_ = cmd.Process.Kill()
 	_ = cmd.Wait()
-	for range 100 {
-		if programs(t) == 0 {
-			break
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	if n := programs(t); n != 0 {
-		t.Errorf("%d programs are still loaded", n)
-	}
+	checkNoPrograms(t)
 	// The install itself survives, so its cgroup stays until the next run.
 	for _, dir := range cgroups() {
 		_ = os.WriteFile(filepath.Join(dir, "cgroup.kill"), []byte("1"), 0)
@@ -437,11 +447,21 @@ func checkClean(t *testing.T) {
 	if left := cgroups(); len(left) > 0 {
 		t.Errorf("cgroups left behind: %v", left)
 	}
-	if n := programs(t); n > 0 {
-		t.Errorf("%d programs left behind", n)
-	}
+	checkNoPrograms(t)
 	if exec.Command("pgrep", "-u", testUser).Run() == nil {
 		t.Error("processes left behind")
+	}
+}
+
+// checkNoPrograms allows a moment, because the kernel frees detached programs
+// shortly after Sentinel exits.
+func checkNoPrograms(t *testing.T) {
+	t.Helper()
+	for deadline := time.Now().Add(time.Second); programs(t) > 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Errorf("%d programs left behind", programs(t))
+			return
+		}
 	}
 }
 
@@ -450,7 +470,7 @@ func cgroups() []string {
 	return dirs
 }
 
-// programs counts loaded copies of Sentinel's file-open program.
+// programs counts loaded copies of a program that every run uses.
 func programs(t *testing.T) int {
 	t.Helper()
 	n := 0
@@ -467,7 +487,7 @@ func programs(t *testing.T) int {
 		if err != nil {
 			continue
 		}
-		if info, err := p.Info(); err == nil && info.Name == "on_open" {
+		if info, err := p.Info(); err == nil && info.Name == "on_cgroup_move" {
 			n++
 		}
 		p.Close()
