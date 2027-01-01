@@ -1,0 +1,6 @@
+{
+  "name": "st-fails",
+  "version": "1.0.0",
+  "description": "Sentinel test package: fails to install",
+  "scripts": { "postinstall": "node install.js" }
+}

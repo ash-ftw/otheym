@@ -1,0 +1,6 @@
+{
+  "name": "st-slow",
+  "version": "1.0.0",
+  "description": "Sentinel test package: takes a long time",
+  "scripts": { "postinstall": "node install.js" }
+}

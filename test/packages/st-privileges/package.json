@@ -1,0 +1,6 @@
+{
+  "name": "st-privileges",
+  "version": "1.0.0",
+  "description": "Sentinel test package: records its own privileges",
+  "scripts": { "postinstall": "node install.js" }
+}

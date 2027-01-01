@@ -1,0 +1,6 @@
+{
+  "name": "st-writes-startup",
+  "version": "1.0.0",
+  "description": "Sentinel test package: changes startup files",
+  "scripts": { "postinstall": "node install.js" }
+}

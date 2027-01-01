@@ -1,0 +1,6 @@
+{
+  "name": "st-reads-secret",
+  "version": "1.0.0",
+  "description": "Sentinel test package: reads a dummy key",
+  "scripts": { "postinstall": "node install.js" }
+}
