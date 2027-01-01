@@ -15,11 +15,11 @@ out. The install itself runs as you, never as root.
 > by the time you read the report. Use a disposable virtual machine for packages
 > you do not trust.
 
-[![Sentinel explained in 44 seconds: a demo package reads an SSH key, changes .bashrc and opens a connection during npm install, and Sentinel reports all three with the package name.](docs/demo.gif)](docs/demo.mp4)
+![Sentinel explained in 44 seconds: a demo package reads an SSH key, changes .bashrc and opens a connection during npm install, and Sentinel reports all three with the package name.](docs/demo.gif)
 
-[Watch it as a video](docs/demo.mp4) (44 seconds, captions, no sound) to pause or
-see it in full size. The package is a harmless one made for this demo. The report is
-real, shortened to fit.
+The package is a harmless one made for this demo. The report is real, shortened to
+fit. You can also [download the video in full size](https://github.com/ash-ftw/Sentinel/raw/main/docs/demo.mp4)
+(MP4, 1.8 MB, no sound).
 
 ## Status
 
