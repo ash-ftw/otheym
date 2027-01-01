@@ -1,6 +1,6 @@
 {
   "name": "st-detached",
   "version": "1.0.0",
-  "description": "Sentinel test package: leaves a detached process behind",
+  "description": "InstallWitness test package: leaves a detached process behind",
   "scripts": { "postinstall": "node install.js" }
 }

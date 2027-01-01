@@ -24,7 +24,7 @@ import (
 
 // The kernel checks the main thread's identity when one process signals another.
 // Keeping the main goroutine on that thread stops Go from using it in As, which
-// would let an install script kill Sentinel.
+// would let an install script kill InstallWitness.
 func init() { runtime.LockOSThread() }
 
 // User is the unprivileged user who called sudo.
@@ -45,7 +45,7 @@ func InvokingUser() (*User, error) {
 	}
 	uid, err := strconv.ParseUint(os.Getenv("SUDO_UID"), 10, 32)
 	if err != nil || uid == 0 || uid == 1<<32-1 {
-		return nil, errors.New("run this with sudo from a normal user account; Sentinel does not run installs as root")
+		return nil, errors.New("run this with sudo from a normal user account; InstallWitness does not run installs as root")
 	}
 	return lookupUser(uint32(uid))
 }
@@ -111,14 +111,14 @@ func (u *User) RootRoutes(ctx context.Context) []string {
 	var out []string
 	if g, err := user.LookupGroup("docker"); err == nil {
 		if gid, err := strconv.ParseUint(g.Gid, 10, 32); err == nil && slices.Contains(u.Groups, uint32(gid)) {
-			out = append(out, "You are in the docker group. An install script can use Docker to become root, outside Sentinel's view.")
+			out = append(out, "You are in the docker group. An install script can use Docker to become root, outside InstallWitness's view.")
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	list, _ := exec.CommandContext(ctx, "/usr/bin/sudo", "-n", "-l", "-U", u.Name).Output()
 	if strings.Contains(string(list), "NOPASSWD") {
-		out = append(out, "You can run at least one command with sudo without a password. Sentinel disables sudo inside the install, but a script that gets another service to run its commands could still become root.")
+		out = append(out, "You can run at least one command with sudo without a password. InstallWitness disables sudo inside the install, but a script that gets another service to run its commands could still become root.")
 	}
 	return out
 }
@@ -178,7 +178,7 @@ func (u *User) ReadFile(name string, limit int64) (data []byte, err error) {
 // Renaming over the name means an existing link there is not followed.
 func (u *User) WriteFile(name string, data []byte) error {
 	return u.As(func() error {
-		tmp, err := os.CreateTemp(filepath.Dir(name), ".sentinel-*")
+		tmp, err := os.CreateTemp(filepath.Dir(name), ".installwitness-*")
 		if err != nil {
 			return err
 		}
@@ -197,7 +197,7 @@ func (u *User) CheckWritable(name string) error {
 		if info, err := os.Stat(name); err == nil && info.IsDir() {
 			return fmt.Errorf("%s is a directory", name)
 		}
-		tmp, err := os.CreateTemp(filepath.Dir(name), ".sentinel-*")
+		tmp, err := os.CreateTemp(filepath.Dir(name), ".installwitness-*")
 		if err != nil {
 			return err
 		}

@@ -1,31 +1,46 @@
-# Sentinel
+# InstallWitness
 
-Sentinel shows what `npm install` does on your machine. It runs the install,
+InstallWitness shows what `npm install` does on your machine. It runs the install,
 records the programs started, files opened and network connections made by every
 process in it, and warns about the ones that look wrong.
 
 ```
-sudo sentinel run -- npm install some-package
+sudo installwitness run -- npm install some-package
 ```
 
 It uses eBPF, so install scripts need no changes and child processes cannot opt
 out. The install itself runs as you, never as root.
 
-> **Sentinel warns. It does not protect you.** A malicious script has already run
+> **InstallWitness warns. It does not protect you.** A malicious script has already run
 > by the time you read the report. Use a disposable virtual machine for packages
 > you do not trust.
 
-![Sentinel explained in 44 seconds: a demo package reads an SSH key, changes .bashrc and opens a connection during npm install, and Sentinel reports all three with the package name.](docs/demo.gif)
+![InstallWitness explained in 44 seconds: a demo package reads an SSH key, changes .bashrc and opens a connection during npm install, and InstallWitness reports all three with the package name.](docs/demo.gif)
 
 The package is a harmless one made for this demo. The report is real, shortened to
-fit. You can also [download the video in full size](https://github.com/ash-ftw/Sentinel/raw/main/docs/demo.mp4)
+fit. You can also [download the video in full size](https://github.com/ash-ftw/installwitness/raw/main/docs/demo.mp4)
 (MP4, 1.8 MB, no sound).
 
 ## Status
 
-Version 0.1 is in development. It supports npm on Ubuntu 24.04, x86_64, and is
-tested there with kernel 6.8. It also passes its tests in WSL 2 with kernel 6.18.
-Other systems are untested, including other kernels that `sentinel check` accepts.
+Version 0.1.0 is the first release. It supports npm on Ubuntu 24.04, x86_64, and is
+tested there with kernels 6.8 and 7.0. It also passes its tests in WSL 2 with kernel
+6.18. Other systems are untested, including other kernels that `installwitness check`
+accepts.
+
+## Install
+
+```
+curl -LO https://github.com/ash-ftw/installwitness/releases/download/v0.1.0/installwitness-0.1.0-linux-amd64.tar.gz
+curl -LO https://github.com/ash-ftw/installwitness/releases/download/v0.1.0/SHA256SUMS
+sha256sum -c SHA256SUMS
+tar -xzf installwitness-0.1.0-linux-amd64.tar.gz
+sudo install installwitness-0.1.0-linux-amd64/installwitness /usr/local/bin/
+sudo installwitness check
+```
+
+To confirm that GitHub built the archive from this repository, run
+`gh attestation verify installwitness-0.1.0-linux-amd64.tar.gz -R ash-ftw/installwitness`.
 
 ## Build
 
@@ -33,28 +48,28 @@ On Ubuntu 24.04, with Go 1.26 or later:
 
 ```
 sudo apt install git clang libbpf-dev make
-git clone https://github.com/ash-ftw/Sentinel.git
-cd Sentinel
+git clone https://github.com/ash-ftw/installwitness.git
+cd installwitness
 make build
-sudo ./sentinel check
+sudo ./installwitness check
 ```
 
 The result is one static binary. To use it from anywhere:
-`sudo install sentinel /usr/local/bin/`.
+`sudo install installwitness /usr/local/bin/`.
 
 ## Use
 
 ```
-sudo sentinel run [--policy FILE] [--json FILE] -- npm install <pkg>
-sudo sentinel check
-sentinel report FILE
+sudo installwitness run [--policy FILE] [--json FILE] -- npm install <pkg>
+sudo installwitness check
+installwitness report FILE
 ```
 
 `sudo` replaces your `PATH`. If you installed Node with a version manager such as
 nvm, pass yours through:
 
 ```
-sudo env "PATH=$PATH" sentinel run -- npm install <pkg>
+sudo env "PATH=$PATH" installwitness run -- npm install <pkg>
 ```
 
 | Exit code | Meaning |
@@ -62,7 +77,7 @@ sudo env "PATH=$PATH" sentinel run -- npm install <pkg>
 | 0 | The install succeeded and nothing was found |
 | 1 | The install command failed |
 | 2 | Findings were reported |
-| 3 | Sentinel could not monitor reliably. Do not trust the result. |
+| 3 | InstallWitness could not monitor reliably. Do not trust the result. |
 
 If several apply, the highest number is used.
 
@@ -75,7 +90,7 @@ If several apply, the highest number is used.
 | `persistence-write` | Changed shell startup files, cron jobs, user services or autostart entries |
 | `unexpected-connection` | Contacted an address that is not on the allowlist |
 | `service-socket` | Contacted Docker, systemd or D-Bus, which can run work elsewhere |
-| `left-running` | Left a process running after the install finished. Sentinel stops it after two seconds. |
+| `left-running` | Left a process running after the install finished. InstallWitness stops it after two seconds. |
 | `left-monitoring` | Was moved out of the monitored group. The run is marked incomplete. |
 
 npm may read `.npmrc` itself. Its install scripts may not.
@@ -104,7 +119,7 @@ so check a report before you share it.
 
 ## Policy
 
-Without a policy file, Sentinel uses the defaults in
+Without a policy file, InstallWitness uses the defaults in
 [`internal/policy/policy.go`](internal/policy/policy.go). In a policy file, each
 key you include replaces the default list for that key.
 
@@ -136,9 +151,9 @@ other addresses in between can cause a false warning.
 - Opens that the kernel refuses, such as a missing file, are not recorded.
 - A sensitive file under a `**/` pattern is recognised by its path only. Files
   under a fixed path such as `~/.ssh/**` are also recognised through hard links.
-- An attacker who already has root can defeat Sentinel.
+- An attacker who already has root can defeat InstallWitness.
 - If you are in the `docker` group or have passwordless `sudo`, install scripts
-  may have a route to root. Sentinel warns about this.
+  may have a route to root. InstallWitness warns about this.
 
 Setuid programs cannot gain rights inside a monitored install, so `sudo` and
 `crontab` fail there.
@@ -162,13 +177,13 @@ here, because Ubuntu's Node package includes them.
 
 ## Overhead
 
-On Ubuntu 24.04 with kernel 6.8, in a virtual machine, Sentinel adds about half a
+On Ubuntu 24.04 with kernel 6.8, in a virtual machine, InstallWitness adds about half a
 second to each run. An offline install of 300 packages took a median of 4.2 s with
-Sentinel and 3.7 s without, over six runs each. It recorded 13,311 files and lost no
+InstallWitness and 3.7 s without, over six runs each. It recorded 13,311 files and lost no
 events.
 
 Kernels older than 6.7, and kernels without `kprobe.multi` such as the one in WSL 2,
-use a slower way to attach that adds one to two seconds. `sentinel check` shows which
+use a slower way to attach that adds one to two seconds. `installwitness check` shows which
 one is used.
 
 ## Contributing

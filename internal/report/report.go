@@ -29,12 +29,12 @@ var Limits = []string{
 	"No findings does not mean a package is safe.",
 	"Code that runs only when the package is imported or started later was not observed.",
 	"Work handed to another service, and data sent through an allowed host or DNS, cannot be seen.",
-	"Sentinel only warns. It did not block anything that is listed here.",
+	"InstallWitness only warns. It did not block anything that is listed here.",
 }
 
 // Report is the JSON document. It never contains file contents.
 type Report struct {
-	Sentinel          string       `json:"sentinel_version"`
+	InstallWitness    string       `json:"installwitness_version"`
 	Command           string       `json:"command"`
 	Started           time.Time    `json:"started"`
 	DurationMS        int64        `json:"duration_ms"`
@@ -99,7 +99,7 @@ type Connection struct {
 // New returns a report that is complete until something marks it otherwise.
 func New(version string, command []string) *Report {
 	return &Report{
-		Sentinel: version, Command: strings.Join(command, " "), Complete: true, Limits: Limits,
+		InstallWitness: version, Command: strings.Join(command, " "), Complete: true, Limits: Limits,
 		Findings: []Finding{}, Processes: []Process{}, Files: []File{}, Connections: []Connection{},
 	}
 }
@@ -162,10 +162,10 @@ func Load(rd io.Reader) (*Report, error) {
 	var r Report
 	dec := json.NewDecoder(rd)
 	if err := dec.Decode(&r); err != nil {
-		return nil, fmt.Errorf("not a Sentinel report: %w", err)
+		return nil, fmt.Errorf("not an InstallWitness report: %w", err)
 	}
-	if r.Sentinel == "" {
-		return nil, fmt.Errorf("not a Sentinel report: sentinel_version is missing")
+	if r.InstallWitness == "" {
+		return nil, fmt.Errorf("not an InstallWitness report: installwitness_version is missing")
 	}
 	return &r, nil
 }
@@ -176,7 +176,7 @@ func (r *Report) Print(w io.Writer) {
 	p := func(format string, args ...any) { fmt.Fprintf(w, format+"\n", args...) }
 
 	p("")
-	p("Sentinel report")
+	p("InstallWitness report")
 	p("  Command:   %s", clean(r.Command))
 	if r.InstallExitCode == 0 {
 		p("  Install:   finished in %.1fs", float64(r.DurationMS)/1000)

@@ -3,7 +3,7 @@ package trace
 import (
 	"strings"
 
-	"github.com/ash-ftw/Sentinel/internal/report"
+	"github.com/ash-ftw/installwitness/internal/report"
 )
 
 // owner is the package that a process works for.

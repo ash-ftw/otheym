@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ash-ftw/Sentinel/internal/policy"
+	"github.com/ash-ftw/installwitness/internal/policy"
 )
 
-// Kind is the type of a kernel event. Keep in step with bpf/sentinel.bpf.c.
+// Kind is the type of a kernel event. Keep in step with bpf/installwitness.bpf.c.
 type Kind uint32
 
 const (

@@ -9,8 +9,8 @@ import (
 
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/ash-ftw/Sentinel/internal/policy"
-	"github.com/ash-ftw/Sentinel/internal/report"
+	"github.com/ash-ftw/installwitness/internal/policy"
+	"github.com/ash-ftw/installwitness/internal/report"
 )
 
 func raw(kind Kind, flags uint32, path, args string) []byte {

@@ -1,6 +1,6 @@
 {
   "name": "st-benign",
   "version": "1.0.0",
-  "description": "Sentinel test package: does nothing unusual",
+  "description": "InstallWitness test package: does nothing unusual",
   "scripts": { "postinstall": "node install.js" }
 }

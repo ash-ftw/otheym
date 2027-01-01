@@ -1,6 +1,6 @@
 {
   "name": "st-service-socket",
   "version": "1.0.0",
-  "description": "Sentinel test package: contacts a service socket",
+  "description": "InstallWitness test package: contacts a service socket",
   "scripts": { "postinstall": "node install.js" }
 }

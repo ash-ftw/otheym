@@ -1,5 +1,5 @@
-/sentinel
+/installwitness
 *.bpf.o
 *.test
 /dist/
-sentinel-report*.json
+installwitness-report*.json

@@ -18,7 +18,7 @@ type cgroup struct {
 	f   *os.File
 }
 
-// newCgroup creates a cgroup and locks it until exit, so that another Sentinel
+// newCgroup creates a cgroup and locks it until exit, so that another InstallWitness
 // does not remove it as a stale one while it is still empty. Another one may do
 // so just before the lock is taken, and then this tries again.
 func newCgroup() (*cgroup, error) {
@@ -34,7 +34,7 @@ func newCgroup() (*cgroup, error) {
 }
 
 func tryNewCgroup() (*cgroup, error) {
-	dir, err := os.MkdirTemp(cgroupRoot, "sentinel-")
+	dir, err := os.MkdirTemp(cgroupRoot, "installwitness-")
 	if err != nil {
 		return nil, err
 	}
@@ -88,11 +88,11 @@ func (c *cgroup) remove() error {
 	return fmt.Errorf("cannot remove %s: %w", c.dir, err)
 }
 
-// removeStaleCgroups cleans up after a Sentinel that was killed. A running one
+// removeStaleCgroups cleans up after an InstallWitness that was killed. A running one
 // holds a lock on its cgroup, and the kernel refuses to remove a cgroup that
 // still has processes.
 func removeStaleCgroups() {
-	old, _ := filepath.Glob(filepath.Join(cgroupRoot, "sentinel-*"))
+	old, _ := filepath.Glob(filepath.Join(cgroupRoot, "installwitness-*"))
 	for _, dir := range old {
 		f, err := os.Open(dir)
 		if err != nil {

@@ -310,7 +310,7 @@ int BPF_PROG(on_exec, struct task_struct *task, int old_pid, struct linux_binprm
 
 	if (!monitored())
 		return 0;
-	/* The first process was created inside the cgroup by Sentinel, which is
+	/* The first process was created inside the cgroup by InstallWitness, which is
 	 * not monitored, so on_fork did not see it. */
 	track(current_tgid());
 	s = claim(EV_EXEC, current_tgid());

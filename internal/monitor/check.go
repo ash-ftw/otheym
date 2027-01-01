@@ -16,7 +16,7 @@ import (
 
 const cgroupRoot = "/sys/fs/cgroup"
 
-// CheckResult is one line of `sentinel check`.
+// CheckResult is one line of `installwitness check`.
 type CheckResult struct {
 	Name   string
 	Detail string

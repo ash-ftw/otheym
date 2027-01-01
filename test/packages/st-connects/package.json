@@ -1,6 +1,6 @@
 {
   "name": "st-connects",
   "version": "1.0.0",
-  "description": "Sentinel test package: connects to a local test server",
+  "description": "InstallWitness test package: connects to a local test server",
   "scripts": { "postinstall": "node install.js" }
 }

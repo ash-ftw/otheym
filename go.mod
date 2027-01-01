@@ -1,4 +1,4 @@
-module github.com/ash-ftw/Sentinel
+module github.com/ash-ftw/installwitness
 
 go 1.26.0
 
