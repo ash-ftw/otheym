@@ -1,4 +1,4 @@
-module github.com/ash-ftw/installwitness
+module github.com/ash-ftw/otheym
 
 go 1.26.0
 

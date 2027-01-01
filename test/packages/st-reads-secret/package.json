@@ -1,6 +1,6 @@
 {
   "name": "st-reads-secret",
   "version": "1.0.0",
-  "description": "InstallWitness test package: reads a dummy key",
+  "description": "Otheym test package: reads a dummy key",
   "scripts": { "postinstall": "node install.js" }
 }

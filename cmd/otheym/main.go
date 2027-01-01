@@ -1,6 +1,6 @@
 //go:build linux
 
-// Command installwitness reports what a package installation does.
+// Command otheym reports what a package installation does.
 package main
 
 import (
@@ -11,26 +11,26 @@ import (
 	"io"
 	"os"
 
-	"github.com/ash-ftw/installwitness/internal/monitor"
-	"github.com/ash-ftw/installwitness/internal/policy"
-	"github.com/ash-ftw/installwitness/internal/report"
+	"github.com/ash-ftw/otheym/internal/monitor"
+	"github.com/ash-ftw/otheym/internal/policy"
+	"github.com/ash-ftw/otheym/internal/report"
 )
 
 var version = "dev"
 
-const usage = `InstallWitness shows what a package installation does on your machine.
+const usage = `Otheym shows what a package installation does on your machine.
 
 Usage:
-  sudo installwitness run [--policy FILE] [--json FILE] -- npm install <pkg>
-  sudo installwitness check        Verify kernel support
-  installwitness report FILE       Print a saved JSON report
-  installwitness version
+  sudo otheym run [--policy FILE] [--json FILE] -- npm install <pkg>
+  sudo otheym check        Verify kernel support
+  otheym report FILE       Print a saved JSON report
+  otheym version
 
 Exit codes of run:
   0  the install succeeded and nothing was found
   1  the install command failed
   2  findings were reported
-  3  InstallWitness could not monitor reliably
+  3  Otheym could not monitor reliably
 `
 
 func main() {
@@ -48,18 +48,18 @@ func main() {
 	case "report":
 		err = show(args)
 	case "version", "--version":
-		fmt.Println("installwitness", version)
+		fmt.Println("otheym", version)
 	case "help", "-h", "--help":
 		fmt.Print(usage)
 	default:
-		err = fmt.Errorf("unknown command %q; see installwitness help", os.Args[1])
+		err = fmt.Errorf("unknown command %q; see otheym help", os.Args[1])
 	}
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Print(usage)
 		return
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "installwitness:", err)
+		fmt.Fprintln(os.Stderr, "otheym:", err)
 		code = report.ExitUnreliable
 	}
 	os.Exit(code)
@@ -78,7 +78,7 @@ func run(args []string) (int, error) {
 		return 0, errors.New("--block is not available in this version, so the install was not run")
 	}
 	if fs.NArg() == 0 {
-		return 0, errors.New("no command given; try: sudo installwitness run -- npm install <pkg>")
+		return 0, errors.New("no command given; try: sudo otheym run -- npm install <pkg>")
 	}
 
 	u, err := monitor.InvokingUser()
@@ -145,7 +145,7 @@ func check() int {
 
 func show(args []string) error {
 	if len(args) != 1 {
-		return errors.New("usage: installwitness report FILE")
+		return errors.New("usage: otheym report FILE")
 	}
 	f, err := os.Open(args[0])
 	if err != nil {

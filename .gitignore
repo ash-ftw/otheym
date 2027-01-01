@@ -1,5 +1,5 @@
-/installwitness
+/otheym
 *.bpf.o
 *.test
 /dist/
-installwitness-report*.json
+otheym-report*.json

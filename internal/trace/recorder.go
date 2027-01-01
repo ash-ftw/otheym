@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ash-ftw/installwitness/internal/policy"
-	"github.com/ash-ftw/installwitness/internal/report"
+	"github.com/ash-ftw/otheym/internal/policy"
+	"github.com/ash-ftw/otheym/internal/report"
 )
 
 // Limits on what is kept in memory, since untrusted code can produce events
@@ -141,7 +141,7 @@ func (r *Recorder) Handle(ev Event) {
 		p.escaped = true
 		r.add(p, report.Finding{
 			Rule: "left-monitoring", Severity: report.High, Target: p.name,
-			Explanation: "This process was moved out of the group InstallWitness watches, usually by asking systemd to run it. Work it hands to other services is not visible.",
+			Explanation: "This process was moved out of the group Otheym watches, usually by asking systemd to run it. Work it hands to other services is not visible.",
 		})
 	}
 }
@@ -203,7 +203,7 @@ func programName(exe string, args []string) string {
 	return name
 }
 
-// isPackageManager is true only for the process InstallWitness itself started. npm
+// isPackageManager is true only for the process Otheym itself started. npm
 // runs install scripts as children, so a script cannot claim to be npm by
 // changing its name.
 func (r *Recorder) isPackageManager(p *process) bool {
@@ -304,7 +304,7 @@ func (r *Recorder) connect(p *process, ev Event) {
 	if ev.Socket != "" && r.rules.Sockets.Match(ev.Socket) {
 		r.add(p, report.Finding{
 			Rule: "service-socket", Severity: report.High, Target: ev.Socket,
-			Explanation: "The install contacted a system service that can run work on its behalf. InstallWitness cannot see what the service then does.",
+			Explanation: "The install contacted a system service that can run work on its behalf. Otheym cannot see what the service then does.",
 		})
 	}
 }
@@ -368,7 +368,7 @@ func (r *Recorder) NoteLeftovers() {
 		}
 		r.add(p, report.Finding{
 			Rule: "left-running", Severity: report.Medium, Target: p.name,
-			Explanation: "The install left this process running after it finished. InstallWitness stopped it.",
+			Explanation: "The install left this process running after it finished. Otheym stopped it.",
 		})
 	}
 }
@@ -414,7 +414,7 @@ func (r *Recorder) Finish(allow *policy.Allowlist, rep *report.Report) {
 		rep.Incomplete("no process was recorded, so monitoring did not work")
 	}
 	if r.overflow {
-		rep.Incomplete("the install produced more activity than InstallWitness can store")
+		rep.Incomplete("the install produced more activity than Otheym can store")
 	}
 	if r.escapes > 0 {
 		rep.Incomplete("a process was moved out of the monitored group")

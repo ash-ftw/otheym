@@ -1,6 +1,6 @@
 {
   "name": "st-token-args",
   "version": "1.0.0",
-  "description": "InstallWitness test package: passes a dummy token as an argument",
+  "description": "Otheym test package: passes a dummy token as an argument",
   "scripts": { "postinstall": "node install.js" }
 }

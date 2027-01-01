@@ -1,26 +1,26 @@
 CLANG ?= clang
 GO ?= go
-BPF_OBJ := internal/monitor/installwitness.bpf.o
-VERSION ?= 0.1.0-dev
-DIST = installwitness-$(VERSION)-linux-amd64
+BPF_OBJ := internal/monitor/otheym.bpf.o
+VERSION ?= 0.2.0-dev
+DIST = otheym-$(VERSION)-linux-amd64
 
 .PHONY: all build test integration fuzz dist clean
 
 all: build
 
-$(BPF_OBJ): bpf/installwitness.bpf.c bpf/kernel.h
+$(BPF_OBJ): bpf/otheym.bpf.c bpf/kernel.h
 	$(CLANG) -g -O2 -Wall -Werror -target bpf -mcpu=v3 -D__TARGET_ARCH_x86 \
 		-I/usr/include/x86_64-linux-gnu -c $< -o $@
 
 build: $(BPF_OBJ)
-	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o installwitness ./cmd/installwitness
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o otheym ./cmd/otheym
 
 test: $(BPF_OBJ)
 	$(GO) vet ./...
 	$(GO) test ./...
 
 # Loads BPF programs and installs the packages in test/packages. Needs root and
-# npm; use a disposable VM. INSTALLWITNESS_TEST_UID picks the unprivileged user
+# npm; use a disposable VM. OTHEYM_TEST_UID picks the unprivileged user
 # of the kernel tests, which is nobody by default.
 integration: build
 	$(GO) test -count=1 -tags integration ./test/...
@@ -37,9 +37,9 @@ fuzz:
 dist: build
 	mkdir dist
 	mkdir -p dist/$(DIST)/third_party/go
-	cp -r installwitness README.md LICENSE LICENSES dist/$(DIST)/
+	cp -r otheym README.md LICENSE LICENSES dist/$(DIST)/
 	cp "$$($(GO) env GOROOT)/LICENSE" dist/$(DIST)/third_party/go/
-	$(GO) list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/installwitness | sort -u | \
+	$(GO) list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}' ./cmd/otheym | sort -u | \
 	while read -r path dir; do \
 		mkdir -p "dist/$(DIST)/third_party/$$path" && \
 		cp "$$dir"/LICENSE* "dist/$(DIST)/third_party/$$path/" || exit 1; \
@@ -49,4 +49,4 @@ dist: build
 	cd dist && sha256sum $(DIST).tar.gz > SHA256SUMS
 
 clean:
-	rm -f installwitness $(BPF_OBJ)
+	rm -f otheym $(BPF_OBJ)

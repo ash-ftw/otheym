@@ -9,7 +9,7 @@ make test
 ```
 
 The integration tests load BPF programs, create and delete a user named
-`installwitness-test`, and install the packages in `test/packages`. Run them as root in
+`otheym-test`, and install the packages in `test/packages`. Run them as root in
 a disposable VM that has npm:
 
 ```
@@ -33,7 +33,7 @@ registry and local servers only. Never add real malware or real credentials.
 | `internal/policy` | Policy file, path patterns, host allowlist |
 | `internal/report` | JSON, terminal output, redaction |
 
-Keep `internal/monitor` small, since it runs as root. `bpf/installwitness.bpf.c` and
+Keep `internal/monitor` small, since it runs as root. `bpf/otheym.bpf.c` and
 `internal/trace/event.go` describe the same event layout and must change together.
 
 Default rules in `internal/policy/policy.go` are a good first contribution.

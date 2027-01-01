@@ -1,7 +1,7 @@
 //go:build linux && integration
 
 // Package test installs harmless packages that imitate malicious behaviour and
-// checks what InstallWitness reports. Everything is local: a registry and a server in
+// checks what Otheym reports. Everything is local: a registry and a server in
 // this process, and a temporary user with a dummy key. Use a disposable VM.
 package test
 
@@ -30,14 +30,14 @@ import (
 
 	"github.com/cilium/ebpf"
 
-	"github.com/ash-ftw/installwitness/internal/report"
+	"github.com/ash-ftw/otheym/internal/report"
 )
 
-const testUser = "installwitness-test"
+const testUser = "otheym-test"
 
 var (
-	home, installwitness, registry, otherPort string
-	uid, gid                                  int
+	home, otheym, registry, otherPort string
+	uid, gid                          int
 )
 
 func TestMain(m *testing.M) {
@@ -56,7 +56,7 @@ func setup(m *testing.M) (int, error) {
 	if _, err := user.Lookup(testUser); err == nil {
 		return 0, fmt.Errorf("user %s already exists; remove it first", testUser)
 	}
-	dir, err := os.MkdirTemp("", "installwitness-it-")
+	dir, err := os.MkdirTemp("", "otheym-it-")
 	if err != nil {
 		return 0, err
 	}
@@ -83,7 +83,7 @@ func setup(m *testing.M) (int, error) {
 		}
 	}
 
-	if installwitness, err = filepath.Abs("../installwitness"); err != nil {
+	if otheym, err = filepath.Abs("../otheym"); err != nil {
 		return 0, err
 	}
 	srv, err := newRegistry("packages")
@@ -172,10 +172,10 @@ func command(t *testing.T, args ...string) (*exec.Cmd, string) {
 	if err := errors.Join(os.Chown(project, uid, gid), os.Chown(filepath.Join(project, "package.json"), uid, gid)); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(installwitness, append([]string{"run", "--policy", "policy.yml", "--json", "report.json", "--"}, args...)...)
+	cmd := exec.Command(otheym, append([]string{"run", "--policy", "policy.yml", "--json", "report.json", "--"}, args...)...)
 	cmd.Dir = project
 	cmd.Env = append(os.Environ(),
-		fmt.Sprintf("SUDO_UID=%d", uid), "HOME=/root", "INSTALLWITNESS_TEST_PORT="+otherPort,
+		fmt.Sprintf("SUDO_UID=%d", uid), "HOME=/root", "OTHEYM_TEST_PORT="+otherPort,
 		"npm_config_registry="+registry, "npm_config_audit=false", "npm_config_update_notifier=false")
 	return cmd, project
 }
@@ -370,7 +370,7 @@ func TestRefusals(t *testing.T) {
 	}
 }
 
-func TestInstallCannotSignalInstallWitness(t *testing.T) {
+func TestInstallCannotSignalOtheym(t *testing.T) {
 	for range 5 { // which thread Go picks varies
 		cmd, _ := command(t, "sleep", "0.5")
 		if err := cmd.Start(); err != nil {
@@ -380,7 +380,7 @@ func TestInstallCannotSignalInstallWitness(t *testing.T) {
 		kill := exec.Command("/bin/kill", "-0", strconv.Itoa(cmd.Process.Pid))
 		kill.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid)}}
 		if kill.Run() == nil {
-			t.Error("the install's user may signal InstallWitness")
+			t.Error("the install's user may signal Otheym")
 		}
 		if err := cmd.Wait(); err != nil {
 			t.Error(err)
@@ -401,7 +401,7 @@ func TestInterruptCleansUp(t *testing.T) {
 	checkClean(t)
 }
 
-func TestKilledInstallWitnessLeavesNoPrograms(t *testing.T) {
+func TestKilledOtheymLeavesNoPrograms(t *testing.T) {
 	cmd, _ := startSlow(t)
 	// npm survives and keeps the output pipe open, so do not wait for it.
 	cmd.WaitDelay = 100 * time.Millisecond
@@ -454,7 +454,7 @@ func checkClean(t *testing.T) {
 }
 
 // checkNoPrograms allows a moment, because the kernel frees detached programs
-// shortly after InstallWitness exits.
+// shortly after Otheym exits.
 func checkNoPrograms(t *testing.T) {
 	t.Helper()
 	for deadline := time.Now().Add(time.Second); programs(t) > 0; time.Sleep(5 * time.Millisecond) {
@@ -466,7 +466,7 @@ func checkNoPrograms(t *testing.T) {
 }
 
 func cgroups() []string {
-	dirs, _ := filepath.Glob("/sys/fs/cgroup/installwitness-*")
+	dirs, _ := filepath.Glob("/sys/fs/cgroup/otheym-*")
 	return dirs
 }
 

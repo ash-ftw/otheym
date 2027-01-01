@@ -1,6 +1,6 @@
 {
   "name": "st-benign",
   "version": "1.0.0",
-  "description": "InstallWitness test package: does nothing unusual",
+  "description": "Otheym test package: does nothing unusual",
   "scripts": { "postinstall": "node install.js" }
 }

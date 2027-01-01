@@ -1,10 +1,10 @@
-# InstallWitness: Product Requirements Document
+# Otheym: Product Requirements Document
 
-Version 0.2 (draft), 1 January 2027. The project was first called Sentinel, and was renamed because several security products use that name.
+Version 0.2 (draft), 1 January 2027. The project was first called Sentinel, which several security products use, and then InstallWitness.
 
 ## 1. Abstract
 
-Modern software depends on third-party packages, and package managers can run code from those packages during installation. A malicious or compromised package can use this step to read credentials, launch programs or contact remote servers before the developer has used it. Dependency scanners mainly rely on known vulnerabilities and static analysis, while general runtime security tools can require rules and infrastructure that individual developers may not set up. InstallWitness is an open-source Linux command-line tool that uses eBPF to observe what happens during a package installation. It runs the install inside a dedicated control group, records the files opened, processes executed and network connections made by every process in that group, and compares this activity with a policy. The objectives are to make install-time behaviour visible, warn about access to sensitive files and unexpected network destinations, and, in a later release, optionally block such actions using BPF Linux Security Module hooks. Key functionalities include a single-command wrapper, readable terminal and JSON reports, configurable policies and exit codes suited to continuous integration. Kernel programs are written in C, while the command-line tool is written in Go. The first release targets npm, with pip and Cargo support planned later. The tool will be evaluated in a virtual machine using harmless test packages that imitate malicious behaviour, measuring detection coverage, false alerts and installation overhead. The expected outcome is a practical developer tool that helps users inspect and restrict package installations without changing the packages themselves.
+Modern software depends on third-party packages, and package managers can run code from those packages during installation. A malicious or compromised package can use this step to read credentials, launch programs or contact remote servers before the developer has used it. Dependency scanners mainly rely on known vulnerabilities and static analysis, while general runtime security tools can require rules and infrastructure that individual developers may not set up. Otheym is an open-source Linux command-line tool that uses eBPF to observe what happens during a package installation. It runs the install inside a dedicated control group, records the files opened, processes executed and network connections made by every process in that group, and compares this activity with a policy. The objectives are to make install-time behaviour visible, warn about access to sensitive files and unexpected network destinations, and, in a later release, optionally block such actions using BPF Linux Security Module hooks. Key functionalities include a single-command wrapper, readable terminal and JSON reports, configurable policies and exit codes suited to continuous integration. Kernel programs are written in C, while the command-line tool is written in Go. The first release targets npm, with pip and Cargo support planned later. The tool will be evaluated in a virtual machine using harmless test packages that imitate malicious behaviour, measuring detection coverage, false alerts and installation overhead. The expected outcome is a practical developer tool that helps users inspect and restrict package installations without changing the packages themselves.
 
 ## 2. Problem
 
@@ -35,7 +35,7 @@ A developer who runs `npm install` sees which packages were added, but not what 
 
 ## 5. Threat model
 
-The attacker controls the code of a package, including its install scripts, and that code runs as an unprivileged user. The kernel and InstallWitness are trusted.
+The attacker controls the code of a package, including its install scripts, and that code runs as an unprivileged user. The kernel and Otheym are trusted.
 
 Out of scope:
 - An attacker who already has root.
@@ -43,7 +43,7 @@ Out of scope:
 - Work handed to a process outside the control group, such as through a Docker socket, `systemd` or an existing daemon. Access to these sockets should be reported where it can be detected.
 - Data sent through an allowed destination, such as the package registry itself.
 
-Users in the `docker` group or with passwordless `sudo` give install scripts a route to root. InstallWitness must warn about this.
+Users in the `docker` group or with passwordless `sudo` give install scripts a route to root. Otheym must warn about this.
 
 ## 6. Functional requirements
 
@@ -51,7 +51,7 @@ P0 is needed for the first release, P1 follows it, P2 is optional.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| F1 | `installwitness run -- <command>` creates a cgroup and starts the command inside it | P0 |
+| F1 | `otheym run -- <command>` creates a cgroup and starts the command inside it | P0 |
 | F2 | Drop privileges to the invoking user and set that user's environment before starting the command | P0 |
 | F3 | Record process execution with arguments and parent process | P0 |
 | F4 | Record file opens, marking read or write | P0 |
@@ -72,9 +72,9 @@ P0 is needed for the first release, P1 follows it, P2 is optional.
 ## 7. Command line
 
 ```
-installwitness run [--block] [--policy FILE] [--json FILE] -- npm install <pkg>
-installwitness check        # verify kernel support
-installwitness report FILE  # re-render a JSON report
+otheym run [--block] [--policy FILE] [--json FILE] -- npm install <pkg>
+otheym check        # verify kernel support
+otheym report FILE  # re-render a JSON report
 ```
 
 `--block` is not part of v0.1. Invoke the tool with `sudo`. The tool loads the BPF programs, then runs the command as the original user.
@@ -84,7 +84,7 @@ installwitness report FILE  # re-render a JSON report
 | 0 | Install succeeded, no findings |
 | 1 | The install command failed |
 | 2 | Findings were reported |
-| 3 | InstallWitness could not monitor reliably |
+| 3 | Otheym could not monitor reliably |
 
 Code 3 takes precedence over 2, and 2 over 1.
 
@@ -107,7 +107,7 @@ npm may itself need to read `.npmrc`, so rules must be able to tell the package 
 ## 9. Architecture
 
 ```
-installwitness CLI (Go, cilium/ebpf)
+otheym CLI (Go, cilium/ebpf)
   ├─ creates cgroup, loads BPF, starts the command
   ├─ policy engine
   └─ reporter (terminal, JSON)
@@ -125,7 +125,7 @@ BPF programs (C, CO-RE)
 - Match blocked files by device and inode where possible, since paths can be disguised with links. Handle files created during the run separately.
 - Resolve allowed host names to addresses before the run. Shared and changing CDN addresses make this imperfect.
 
-**Requirements:** Linux 5.15 or later with BTF and cgroup v2. Blocking also needs BPF LSM enabled in the kernel's active LSM list; `installwitness check` reports this. v0.1 is tested only on Ubuntu 24.04, x86_64; other systems are unsupported until tested.
+**Requirements:** Linux 5.15 or later with BTF and cgroup v2. Blocking also needs BPF LSM enabled in the kernel's active LSM list; `otheym check` reports this. v0.1 is tested only on Ubuntu 24.04, x86_64; other systems are unsupported until tested.
 
 ## 10. Report format
 
@@ -199,7 +199,7 @@ To keep risk low, v0.1 **detects and warns only**, supports **npm only**, and is
 | False alerts | Narrow default rules; separate the package manager from its scripts | Run on a set of popular packages |
 | Secrets leak through reports | Never record file contents; redact arguments; write reports readable only by the user | Test with dummy tokens |
 | Malicious package harms the developer | Advise a disposable VM for untrusted packages; the tool warns and does not protect | State this in the README |
-| Unsupported kernel | `installwitness check` runs first and stops with a clear message | Test with a missing feature |
+| Unsupported kernel | `otheym check` runs first and stops with a clear message | Test with a missing feature |
 | Testing causes real harm | Dummy secrets, local registry and local server only | Review every test package |
 | Project grows too large | Ship the P0 requirements before starting anything else | Milestone review |
 | Name confusion with existing products | Search names and trademarks; use a distinct repository name | Before first publish |

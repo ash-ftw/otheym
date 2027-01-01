@@ -14,11 +14,11 @@ import (
 	"github.com/cilium/ebpf/rlimit"
 )
 
-//go:embed installwitness.bpf.o
+//go:embed otheym.bpf.o
 var object []byte
 
 // hookedFunctions are the kernel functions that reveal file and socket activity.
-// The cookie of each is its position counted from 1, as in bpf/installwitness.bpf.c.
+// The cookie of each is its position counted from 1, as in bpf/otheym.bpf.c.
 var hookedFunctions = []string{
 	"security_file_open",
 	"security_path_rename",
@@ -42,7 +42,7 @@ const (
 )
 
 // probe holds the loaded programs. Nothing is pinned, so the kernel removes
-// them if InstallWitness is killed.
+// them if Otheym is killed.
 type probe struct {
 	mode   hookMode
 	coll   *ebpf.Collection

@@ -18,9 +18,9 @@ import (
 
 	"github.com/cilium/ebpf/ringbuf"
 
-	"github.com/ash-ftw/installwitness/internal/policy"
-	"github.com/ash-ftw/installwitness/internal/report"
-	"github.com/ash-ftw/installwitness/internal/trace"
+	"github.com/ash-ftw/otheym/internal/policy"
+	"github.com/ash-ftw/otheym/internal/report"
+	"github.com/ash-ftw/otheym/internal/trace"
 )
 
 const (
@@ -195,7 +195,7 @@ func drain(events *ringbuf.Reader, rec *trace.Recorder) error {
 	}
 }
 
-// wait returns the exit code of the command, and stops it if InstallWitness is asked
+// wait returns the exit code of the command, and stops it if Otheym is asked
 // to stop.
 func wait(cmd *exec.Cmd, cg *cgroup, signals <-chan os.Signal, rep *report.Report) int {
 	done := make(chan struct{})

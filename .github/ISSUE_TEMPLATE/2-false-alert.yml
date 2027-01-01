@@ -28,7 +28,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: InstallWitness version
-      placeholder: 0.1.0
+      label: Otheym version
+      placeholder: 0.2.0
     validations:
       required: true

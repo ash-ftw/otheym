@@ -15,14 +15,14 @@ import (
 	"github.com/cilium/ebpf"
 	"golang.org/x/net/dns/dnsmessage"
 
-	"github.com/ash-ftw/installwitness/internal/policy"
-	"github.com/ash-ftw/installwitness/internal/report"
+	"github.com/ash-ftw/otheym/internal/policy"
+	"github.com/ash-ftw/otheym/internal/report"
 )
 
 // testUser is any unprivileged account; the commands here change nothing.
 func testUser(t *testing.T) *User {
 	t.Helper()
-	uid, err := strconv.ParseUint(os.Getenv("INSTALLWITNESS_TEST_UID"), 10, 32)
+	uid, err := strconv.ParseUint(os.Getenv("OTHEYM_TEST_UID"), 10, 32)
 	if err != nil {
 		uid = 65534 // nobody
 	}
@@ -78,7 +78,7 @@ func testLostEvents(t *testing.T, mode hookMode) {
 func TestIntegrationEscape(t *testing.T) { eachMode(t, testEscape) }
 
 func testEscape(t *testing.T, mode hookMode) {
-	f, err := os.CreateTemp("", "installwitness-pid-")
+	f, err := os.CreateTemp("", "otheym-pid-")
 	if err != nil {
 		t.Fatal(err)
 	}

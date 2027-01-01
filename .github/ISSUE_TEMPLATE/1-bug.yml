@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        If an install script can gain root through InstallWitness or hide from it, please [report it privately](https://github.com/ash-ftw/installwitness/security/advisories/new) instead.
+        If an install script can gain root through Otheym or hide from it, please [report it privately](https://github.com/ash-ftw/otheym/security/advisories/new) instead.
   - type: textarea
     id: what
     attributes:
@@ -17,13 +17,13 @@ body:
     attributes:
       label: How can we reproduce it?
       description: The exact command, and the package if it is public.
-      placeholder: sudo installwitness run -- npm install some-package
+      placeholder: sudo otheym run -- npm install some-package
     validations:
       required: true
   - type: textarea
     id: check
     attributes:
-      label: Output of sudo installwitness check
+      label: Output of sudo otheym check
       render: text
     validations:
       required: true
@@ -37,7 +37,7 @@ body:
     id: version
     attributes:
       label: Versions
-      description: From installwitness version, npm --version and your Linux distribution.
-      placeholder: installwitness 0.1.0, npm 11.19.0, Ubuntu 24.04
+      description: From otheym version, npm --version and your Linux distribution.
+      placeholder: otheym 0.2.0, npm 11.19.0, Ubuntu 24.04
     validations:
       required: true

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0 OR BSD-2-Clause */
 /*
- * Only the kernel fields InstallWitness reads. CO-RE relocates each access against
+ * Only the kernel fields Otheym reads. CO-RE relocates each access against
  * the running kernel's BTF, so the layout here does not need to match.
  */
 #pragma once

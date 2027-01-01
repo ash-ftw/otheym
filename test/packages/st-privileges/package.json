@@ -1,6 +1,6 @@
 {
   "name": "st-privileges",
   "version": "1.0.0",
-  "description": "InstallWitness test package: records its own privileges",
+  "description": "Otheym test package: records its own privileges",
   "scripts": { "postinstall": "node install.js" }
 }

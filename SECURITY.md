@@ -1,10 +1,10 @@
 # Security
 
-InstallWitness runs partly as root and processes data from untrusted packages, so
+Otheym runs partly as root and processes data from untrusted packages, so
 please report problems privately. Use the repository's private vulnerability
 reporting rather than a public issue.
 
-Especially useful reports: an install script that gains root through InstallWitness,
+Especially useful reports: an install script that gains root through Otheym,
 changes files outside its user's rights, hides activity while the report says it
 is complete, or controls the terminal through report output.
 

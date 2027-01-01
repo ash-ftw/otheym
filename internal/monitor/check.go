@@ -16,7 +16,7 @@ import (
 
 const cgroupRoot = "/sys/fs/cgroup"
 
-// CheckResult is one line of `installwitness check`.
+// CheckResult is one line of `otheym check`.
 type CheckResult struct {
 	Name   string
 	Detail string

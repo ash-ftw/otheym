@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Report a security problem privately
-    url: https://github.com/ash-ftw/installwitness/security/advisories/new
-    about: For example, a way for an install script to gain root through InstallWitness or to hide from it. Please do not open a public issue.
+    url: https://github.com/ash-ftw/otheym/security/advisories/new
+    about: For example, a way for an install script to gain root through Otheym or to hide from it. Please do not open a public issue.
