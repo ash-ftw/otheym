@@ -1,7 +1,7 @@
 CLANG ?= clang
 GO ?= go
 BPF_OBJ := internal/monitor/otheym.bpf.o
-VERSION ?= 0.2.0-dev
+VERSION ?= 0.3.0-dev
 DIST = otheym-$(VERSION)-linux-amd64
 
 .PHONY: all build test integration fuzz dist clean

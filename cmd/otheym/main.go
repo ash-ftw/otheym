@@ -24,6 +24,7 @@ Usage:
   sudo otheym run [--policy FILE] [--json FILE] -- npm install <pkg>
   sudo otheym check        Verify kernel support
   otheym report FILE       Print a saved JSON report
+  otheym diff OLD NEW      Show what only the second saved install did
   otheym version
 
 Exit codes of run:
@@ -31,6 +32,8 @@ Exit codes of run:
   1  the install command failed
   2  findings were reported
   3  Otheym could not monitor reliably
+
+diff uses the same codes, with 2 for new behaviour.
 `
 
 func main() {
@@ -47,6 +50,8 @@ func main() {
 		code = check()
 	case "report":
 		err = show(args)
+	case "diff":
+		code, err = diff(args)
 	case "version", "--version":
 		fmt.Println("otheym", version)
 	case "help", "-h", "--help":
@@ -147,15 +152,40 @@ func show(args []string) error {
 	if len(args) != 1 {
 		return errors.New("usage: otheym report FILE")
 	}
-	f, err := os.Open(args[0])
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	rep, err := report.Load(f)
+	rep, err := load(args[0])
 	if err != nil {
 		return err
 	}
 	rep.Print(os.Stdout)
 	return nil
+}
+
+func diff(args []string) (int, error) {
+	if len(args) != 2 {
+		return 0, errors.New("usage: otheym diff OLD NEW")
+	}
+	old, err := load(args[0])
+	if err != nil {
+		return 0, err
+	}
+	new, err := load(args[1])
+	if err != nil {
+		return 0, err
+	}
+	d := report.Compare(old, new)
+	d.Print(os.Stdout)
+	return d.ExitCode(), nil
+}
+
+func load(name string) (*report.Report, error) {
+	f, err := os.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	rep, err := report.Load(f)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	return rep, nil
 }

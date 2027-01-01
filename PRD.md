@@ -67,7 +67,7 @@ P0 is needed for the first release, P1 follows it, P2 is optional.
 | F14 | Attribute a finding to a package, on a best-effort basis | P1 |
 | F15 | pip and Cargo presets | P2 |
 | F16 | GitHub Action that comments findings on a pull request | P2 |
-| F17 | Web report comparing two package versions | P2 |
+| F17 | Compare two package versions: `otheym diff` in the terminal, a web report later | P2 |
 
 ## 7. Command line
 
@@ -75,6 +75,7 @@ P0 is needed for the first release, P1 follows it, P2 is optional.
 otheym run [--block] [--policy FILE] [--json FILE] -- npm install <pkg>
 otheym check        # verify kernel support
 otheym report FILE  # re-render a JSON report
+otheym diff OLD NEW # what only the second install did
 ```
 
 `--block` is not part of v0.1. Invoke the tool with `sudo`. The tool loads the BPF programs, then runs the command as the original user.

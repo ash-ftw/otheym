@@ -36,6 +36,7 @@ var Limits = []string{
 type Report struct {
 	Otheym            string       `json:"otheym_version"`
 	Command           string       `json:"command"`
+	Directory         string       `json:"directory,omitempty"`
 	Started           time.Time    `json:"started"`
 	DurationMS        int64        `json:"duration_ms"`
 	InstallExitCode   int          `json:"install_exit_code"`
@@ -126,6 +127,7 @@ func (r *Report) ExitCode() int {
 // Redact removes tokens from everything that untrusted code can influence.
 func (r *Report) Redact(command []string) {
 	r.Command = strings.Join(RedactArgs(command), " ")
+	r.Directory = redactTokens(r.Directory)
 	for i := range r.Processes {
 		r.Processes[i].Path = redactTokens(r.Processes[i].Path)
 		r.Processes[i].Args = RedactArgs(r.Processes[i].Args)

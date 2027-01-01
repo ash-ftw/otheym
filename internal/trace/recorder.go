@@ -406,6 +406,9 @@ func (r *Recorder) Finish(allow *policy.Allowlist, rep *report.Report) {
 		rep.Files = append(rep.Files, report.File{Process: k.process, Path: k.path, Access: k.access, Count: r.files[k]})
 	}
 	rep.Processes = append(rep.Processes, r.processes...)
+	if r.root != nil {
+		rep.Directory = r.root.dir
+	}
 	for _, f := range r.findingOrder {
 		rep.Findings = append(rep.Findings, *f)
 	}

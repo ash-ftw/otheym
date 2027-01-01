@@ -65,6 +65,7 @@ The result is one static binary. To use it from anywhere:
 sudo otheym run [--policy FILE] [--json FILE] -- npm install <pkg>
 sudo otheym check
 otheym report FILE
+otheym diff OLD NEW
 ```
 
 `sudo` replaces your `PATH`. If you installed Node with a version manager such as
@@ -118,6 +119,32 @@ files of another before that one's script runs.
 The JSON report lists everything recorded, not only findings. It never contains
 file contents. Tokens in command lines are redacted where they can be recognised,
 so check a report before you share it.
+
+## Compare two versions
+
+Attacks often arrive as a new version of a package that people already trust.
+`otheym diff` shows what the new version does during installation that the old one did
+not. It is new since version 0.2.0, so for now you need to build Otheym yourself.
+
+```
+mkdir old new
+cd old && sudo otheym run --json ../old.json -- npm install --cache ./cache some-package@1.0.0
+cd ../new && sudo otheym run --json ../new.json -- npm install --cache ./cache some-package@1.1.0
+cd .. && otheym diff old.json new.json
+```
+
+It lists new findings, connections, programs and files. The separate caches matter: if a
+download is already in your npm cache, the connection for it does not happen and is
+missing from the report.
+
+The exit codes are the same as for `run`: 2 means that the new install did something new,
+and 3 that one of the reports is incomplete.
+
+- What npm does itself is left out, except for findings and connections.
+- Names that differ only in a version number or a random part count as the same. So do
+  addresses with the same host name.
+- Files that scripts only read in system folders or `node_modules` are left out.
+- Nothing new does not mean a package is safe. The old version may do the same harm.
 
 ## Policy
 

@@ -330,6 +330,26 @@ func TestPackagesAreToldApart(t *testing.T) {
 	}
 }
 
+// Two installs in different directories compare as equal if they did the same.
+func TestDiff(t *testing.T) {
+	_, first, _ := install(t, "st-benign", 0)
+	_, again, _ := install(t, "st-benign", 0)
+	_, other, _ := install(t, "st-reads-secret", 2)
+	for _, tc := range []struct {
+		name, project string
+		code          int
+	}{{"same", again, 0}, {"different", other, 2}} {
+		cmd := exec.Command(otheym, "diff", filepath.Join(first, "report.json"), filepath.Join(tc.project, "report.json"))
+		out, _ := cmd.CombinedOutput()
+		if got := cmd.ProcessState.ExitCode(); got != tc.code {
+			t.Errorf("%s: exit code %d, want %d\n%s", tc.name, got, tc.code, out)
+		}
+		if found := strings.Contains(string(out), "/.ssh/id_rsa"); found != (tc.code == 2) {
+			t.Errorf("%s: the key is listed: %v\n%s", tc.name, found, out)
+		}
+	}
+}
+
 func TestReportIsNotWrittenThroughLink(t *testing.T) {
 	victim := filepath.Join(t.TempDir(), "root-file")
 	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
