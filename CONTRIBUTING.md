@@ -16,6 +16,8 @@ a disposable VM that has npm:
 sudo make integration
 ```
 
+GitHub runs all of these tests on every pull request.
+
 ## Test packages
 
 Every package in `test/packages` must be harmless. Use dummy secrets, the local
