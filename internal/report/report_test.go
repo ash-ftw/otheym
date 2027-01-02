@@ -2,6 +2,8 @@ package report
 
 import (
 	"bytes"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -46,6 +48,27 @@ func TestRedactArgs(t *testing.T) {
 	plain := []string{"npm", "install", "left-pad", "--save-dev", "https://a.example/x@1.0", "js-tokens", "git+ssh://host/a"}
 	if got := RedactArgs(plain); strings.Join(got, " ") != strings.Join(plain, " ") {
 		t.Errorf("ordinary arguments changed: %q", got)
+	}
+}
+
+// Fails if a format is added to tokenFormats but not to mayHoldToken.
+func TestRedactTokensCoversEveryFormat(t *testing.T) {
+	long := strings.Repeat("a1B2", 10)
+	samples := []string{
+		"npm_" + long, "ghp_" + long, "gho_" + long, "github_pat_" + long, "glpat-" + long, "xoxb-" + long,
+		"AKIAABCDEFGHIJKLMNOP", "ASIAABCDEFGHIJKLMNOP", "sk-" + long, "AIza" + long[:35], "eyJ" + long + "." + long + "." + long,
+	}
+	for _, format := range tokenFormats {
+		if !slices.ContainsFunc(samples, regexp.MustCompile(format).MatchString) {
+			t.Errorf("no sample for %s; add one here", format)
+		}
+	}
+	for _, token := range samples {
+		for _, s := range []string{token, "/home/dev/" + token + "/x", "a " + token} {
+			if got := redactTokens(s); strings.Contains(got, token) || !strings.Contains(got, redacted) {
+				t.Errorf("%q became %q", s, got)
+			}
+		}
 	}
 }
 

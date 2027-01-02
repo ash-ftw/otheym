@@ -71,6 +71,10 @@ func matchSegments(pattern, segs []string) bool {
 		if i >= len(segs) {
 			return false
 		}
+		// path.Match is slow, and most names already differ in the first character.
+		if p != "" && strings.IndexByte(`*?[\`, p[0]) < 0 && (segs[i] == "" || segs[i][0] != p[0]) {
+			return false
+		}
 		if ok, _ := path.Match(p, segs[i]); !ok {
 			return false
 		}

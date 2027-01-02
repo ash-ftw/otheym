@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/netip"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -87,6 +88,21 @@ func TestMatch(t *testing.T) {
 	} {
 		if got := s.Match(path); got != want {
 			t.Errorf("Match(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
+// The shortcut for names that differ in the first character must never change
+// the answer of path.Match.
+func TestMatchSegmentsAgreesWithPathMatch(t *testing.T) {
+	names := []string{"", "a", "ab", "b", ".env", ".npmrc", "*", "?", "[", "\\", "é", "è", "\xff", "\xc3"}
+	patterns := append([]string{"*", "a*", "*b", "?", "?b", "[ab]", "[^a]*", "[a", `\a`, `\*`, ".env*", "é*"}, names...)
+	for _, p := range patterns {
+		for _, name := range names {
+			want, _ := path.Match(p, name)
+			if got := matchSegments([]string{p}, []string{name}); got != want {
+				t.Errorf("pattern %q, name %q: %v, want %v", p, name, got, want)
+			}
 		}
 	}
 }
